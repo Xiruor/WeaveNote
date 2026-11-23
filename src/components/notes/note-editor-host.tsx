@@ -119,6 +119,28 @@ export function NoteEditorHost({ note }: NoteEditorHostProps) {
     void fetchProposal();
   }, [fetchProposal]);
 
+  // AI 回复里的「导入笔记」：把图追加到已保存正文，落一条提案后立即打开内联 diff。
+  // 不直接改正文——与 Agent 的 proposeNoteEdit 走同一条确认链路。
+  const handleImportDiagram = useCallback(
+    async (code: string) => {
+      const block = `\`\`\`mermaid\n${code}\n\`\`\``;
+      const base = liveRef.current.content.trimEnd();
+      const newContent = base ? `${base}\n\n${block}\n` : `${block}\n`;
+
+      const res = await fetch(`/api/notes/${note.id}/proposals`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newContent, reason: "导入 AI 生成的图示" }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "导入失败，请重试");
+      }
+      await fetchProposal();
+    },
+    [note.id, fetchProposal]
+  );
+
   // 进入笔记时就检查有没有遗留的待确认提案（例如上一轮对话生成的）
   useEffect(() => {
     void fetchProposal();
@@ -281,6 +303,7 @@ export function NoteEditorHost({ note }: NoteEditorHostProps) {
         ai={{
           context: { kind: "note", refId: note.id },
           onStreamEnd: handleAiStreamEnd,
+          onImportDiagram: handleImportDiagram,
         }}
       />
     </div>

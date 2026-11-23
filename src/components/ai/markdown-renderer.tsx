@@ -14,6 +14,8 @@ import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
 import { CheckSquare, Square } from "@phosphor-icons/react";
 import type { Pluggable } from "unified";
+import { mermaidSourceFromPre } from "@/lib/studio/mermaid-source";
+import { MermaidBlock } from "./mermaid-block";
 
 interface Props {
   content: string;
@@ -274,17 +276,24 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({ content }: Prop
           // ────────────────────────────────────────────────────────
           // 5. 代码块 + 行内代码
           // ────────────────────────────────────────────────────────
-          pre: ({ children }) => (
-            <pre
-              className="code-block my-5 rounded-lg overflow-x-auto text-sm leading-relaxed"
-              style={{
-                backgroundColor: "var(--studio-code-bg)",
-                color: "var(--studio-code-text)",
-              }}
-            >
-              {children}
-            </pre>
-          ),
+          pre: ({ children }) => {
+            // ```mermaid 不按代码高亮渲染，交给 MermaidBlock 画成图；
+            // 语法错误 / 还没写完时它自己会回退成普通代码块。
+            const mermaid = mermaidSourceFromPre(children);
+            if (mermaid) return <MermaidBlock source={mermaid} />;
+
+            return (
+              <pre
+                className="code-block my-5 rounded-lg overflow-x-auto text-sm leading-relaxed"
+                style={{
+                  backgroundColor: "var(--studio-code-bg)",
+                  color: "var(--studio-code-text)",
+                }}
+              >
+                {children}
+              </pre>
+            );
+          },
           code: ({ children, className }) => {
             const isInline = !className;
             if (isInline) {

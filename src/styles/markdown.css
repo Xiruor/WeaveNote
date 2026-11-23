@@ -98,3 +98,57 @@
   background-color: rgba(255, 255, 255, 0.1);
   color: #e06c75;
 }
+
+/* mermaid 图表块：解析中 / 失败时容器里是普通代码块，成功后才换成 svg */
+.markdown-body .mermaid-host {
+  margin: 1.25rem 0;
+}
+
+.markdown-body .mermaid-block {
+  overflow-x: auto;
+  text-align: center;
+  /* 正文的行高与等宽字体会把 svg 撑变形，图形区恢复默认 */
+  line-height: normal;
+  font-family: var(--app-font-sans);
+}
+
+.markdown-body .mermaid-block svg {
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+/* 图下方的操作条：目前只有「导入笔记」（仅笔记编辑器内提供回调时出现） */
+.markdown-body .mermaid-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.markdown-body .mermaid-import-btn {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--studio-border, rgba(127, 127, 127, 0.3));
+  color: var(--studio-text, inherit);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.markdown-body .mermaid-import-btn:hover:not(:disabled) {
+  background: var(--studio-th-bg, rgba(127, 127, 127, 0.12));
+}
+
+.markdown-body .mermaid-import-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.markdown-body .mermaid-import-error {
+  font-size: 12px;
+  color: #ef4444;
+}

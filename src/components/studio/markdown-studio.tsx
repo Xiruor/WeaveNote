@@ -32,6 +32,10 @@ import { EditorPane, type EditorPaneHandle, type EditorPaneMode } from "./editor
 import type { InlineDiffProps } from "@/components/notes/inline-diff";
 import { OutlinePanel } from "./outline-panel";
 import { AiChatPanel, type AiChatThread } from "./ai-chat-panel";
+import {
+  DiagramImportProvider,
+  type ImportDiagramFn,
+} from "@/components/ai/diagram-import-context";
 import { extractHeadings } from "@/lib/studio/outline";
 import { useStudioTheme, type StudioPreset, type CSSVarStyle } from "./use-studio-theme";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -120,6 +124,8 @@ export interface MarkdownStudioProps {
     fetchLatest?: () => Promise<string | null>;
     /** AI 流结束后回调（note 宿主借此拉取 pending 提案渲染内联 diff） */
     onStreamEnd?: () => void;
+    /** AI 回复里的 mermaid 图「导入笔记」：由宿主生成提案并打开 diff；不传则不显示按钮 */
+    onImportDiagram?: ImportDiagramFn;
   };
   /**
    * AI 提案内联对照：存在时正文区右侧换成 diff 视图、左侧照常渲染草稿正文。
@@ -884,17 +890,19 @@ export function MarkdownStudio({
             >
               <PanelGrip onPointerDown={(e) => startPanelDrag(e, "ai")} />
               <div className="flex h-full w-full">
-                <AiChatPanel
-                  context={ai?.context}
-                  onStreamEnd={handleAiStreamEnd}
-                  quote={quote}
-                  onClearQuote={() => setQuote(null)}
-                  thread={aiThread}
-                  aiExpanded={aiExpanded}
-                  onToggleAiExpanded={() => setAiExpanded((v) => !v)}
-                  autoFocus={autoFocusAi}
-                  starterPrompt={autoFocusAi ? "帮我把这份空计划填起来，我的目标是：" : undefined}
-                />
+                <DiagramImportProvider value={ai?.onImportDiagram ?? null}>
+                  <AiChatPanel
+                    context={ai?.context}
+                    onStreamEnd={handleAiStreamEnd}
+                    quote={quote}
+                    onClearQuote={() => setQuote(null)}
+                    thread={aiThread}
+                    aiExpanded={aiExpanded}
+                    onToggleAiExpanded={() => setAiExpanded((v) => !v)}
+                    autoFocus={autoFocusAi}
+                    starterPrompt={autoFocusAi ? "帮我把这份空计划填起来，我的目标是：" : undefined}
+                  />
+                </DiagramImportProvider>
               </div>
             </div>
           );

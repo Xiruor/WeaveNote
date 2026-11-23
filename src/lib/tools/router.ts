@@ -29,6 +29,7 @@ export type AiSurface = (typeof AI_SURFACES)[number];
  *   toolReference     getMyMemories, searchConversationHistory, updateAgentState
  *   noteTools         searchNotes, readNote, listNotes, summarizeNote
  *   noteEdit          createNote, proposeNoteEdit
+ *   mermaid           不新增工具名（只约束图示输出语法）
  *   memoryWrite       remember
  *   conduct           不新增工具名
  */
@@ -36,6 +37,7 @@ export const ALL_PROMPT_GROUPS = [
   "toolReference", // 能力清单 / 什么时候用工具
   "noteTools", // 笔记检索、阅读与引用规则
   "noteEdit", // 笔记写工具与 diff 确认
+  "mermaid", // 思维导图 / 流程图输出语法（M5）
   "memoryWrite", // 长期记忆写入工具（remember）
   "conduct", // 行为准则
 ] as const satisfies readonly string[];

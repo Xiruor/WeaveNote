@@ -25,8 +25,20 @@ import { MarkdownRenderer } from "@/components/ai/markdown-renderer";
 import { InlineDiff, type InlineDiffProps } from "@/components/notes/inline-diff";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { blockIndexForLine, splitMarkdownBlocks } from "@/lib/studio/markdown-blocks";
+import { extractMermaidBlocks } from "@/lib/studio/mermaid-source";
+import { preloadDiagrams, surfaceIsDark } from "@/lib/studio/mermaid-render";
 import { clearHighlights, countMatches, highlightMatches, stripMarkdownSyntax } from "@/lib/studio/find";
 import type { HeadingInfo } from "@/lib/studio/outline";
+
+/**
+ * 滚轮静默窗。
+ *
+ * Chrome 的平滑滚动在滚轮事件停止后还会继续派发 300ms 左右的 scroll 事件；
+ * 原先只留 180ms，尾巴上的 scroll 会被当成「非滚轮」而触发左右联动——
+ * 表现就是「只滚编辑区，阅读区也跟着动」。放宽到 600ms 后，一次滚轮手势
+ * （含惯性）全程都被识别为本人操作，两侧互不干扰。
+ */
+const WHEEL_SUPPRESS_MS = 600;
 
 export interface EditorPaneHandle {
   /** 滚动到指定标题文字处（阅读面板） */
@@ -167,6 +179,31 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
     const deferredValue = useDeferredValue(value);
     const previewSource = diff ? diff.draftContent : deferredValue;
     const blocks = useMemo(() => splitMarkdownBlocks(previewSource), [previewSource]);
+
+    /**
+     * mermaid 预渲染：阅读面板是虚拟列表，不会提前挂载未进入视口的块。
+     * 如果等块挂载后才解析，块高会从「代码块高度」变成「图形高度」，
+     * 虚拟列表随之重算位置——表现就是上下翻动时页面抖动。
+     * 内容静止 400ms 后先把整篇的图渲染进缓存，滚到哪里都是首帧定高。
+     * 上限 30 张，避免超大笔记在后台吃掉主线程。
+     */
+    const mermaidSources = useMemo(
+      () => extractMermaidBlocks(previewSource),
+      [previewSource]
+    );
+    useEffect(() => {
+      if (mermaidSources.length === 0) return;
+      const timer = window.setTimeout(() => {
+        const host = readRef.current;
+        if (!host) return;
+        void preloadDiagrams(
+          mermaidSources.slice(0, 30),
+          surfaceIsDark(host) ? "dark" : "default",
+          getComputedStyle(host).fontFamily
+        );
+      }, 400);
+      return () => window.clearTimeout(timer);
+    }, [mermaidSources]);
 
     /**
      * 源码总行数。
@@ -438,7 +475,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
      */
     const wheelUntilRef = useRef(0);
     const markWheel = useCallback(() => {
-      wheelUntilRef.current = performance.now() + 180;
+      wheelUntilRef.current = performance.now() + WHEEL_SUPPRESS_MS;
     }, []);
 
     const suppressScrollSync = useCallback(() => {
