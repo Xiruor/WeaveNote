@@ -1,0 +1,384 @@
+/* ────────────────────────────────────────────────────────────────
+   沉浸创作模式（TipTap / ProseMirror）
+   排版全部绑定文档工作台的 --studio-* 变量：换主题时正文跟着换，
+   不额外引入一套配色。字号 / 行高 / 栏宽由 use-immersive-prefs 通过
+   --ie-* 变量注入，用户偏好只影响这里。
+   ──────────────────────────────────────────────────────────────── */
+
+.studio-immersive {
+  background: transparent;
+}
+
+/* 正文栏：顶部留一点呼吸空间（和 markdown Virtuoso 第一个 item 贴顶对齐），
+   底部给打字机滚动留出把光标推到视口中部所需的空间 */
+.studio-immersive-inner {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--ie-measure, 54rem);
+  margin: 0 auto;
+  padding: 2rem 2rem 45vh;
+}
+
+.studio-immersive .ProseMirror {
+  min-height: 50vh;
+  outline: none;
+  color: var(--studio-text, #e6e6e6);
+  font-size: var(--ie-font-size, 19px);
+  line-height: var(--ie-line-height, 2);
+  letter-spacing: 0.01em;
+  caret-color: var(--studio-caret, var(--studio-link, #7dd3fc));
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* 书卷体 / 无衬线体两种手感 */
+.studio-immersive[data-ie-font="serif"] .ProseMirror {
+  font-family: "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun",
+    "Times New Roman", Georgia, serif;
+}
+
+.studio-immersive[data-ie-font="sans"] .ProseMirror {
+  font-family: var(--app-font-sans, "Microsoft YaHei", "PingFang SC", sans-serif);
+}
+
+.studio-immersive .ProseMirror ::selection {
+  background: color-mix(in srgb, var(--studio-link, #7dd3fc) 26%, transparent);
+}
+
+/* ── 段落：小说式首行缩进 ─────────────────────────────────────── */
+.studio-immersive .ProseMirror p {
+  margin: 0.55em 0;
+  text-indent: 2em;
+}
+
+.studio-immersive .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  /* 段落有 2em 首行缩进，光标落在缩进处；占位符同步右移，
+     让光标停在文字最前面，而不是插在「开始」和「写作」中间 */
+  margin-inline-start: 2em;
+  text-indent: 0;
+  color: var(--studio-text-muted, #9aa4b2);
+  opacity: 0.6;
+}
+
+/* ── 标题 ────────────────────────────────────────────────────── */
+.studio-immersive .ProseMirror h1,
+.studio-immersive .ProseMirror h2,
+.studio-immersive .ProseMirror h3,
+.studio-immersive .ProseMirror h4,
+.studio-immersive .ProseMirror h5,
+.studio-immersive .ProseMirror h6 {
+  margin: 1.8em 0 0.8em;
+  text-indent: 0;
+  color: var(--studio-heading, #ffffff);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+.studio-immersive .ProseMirror h1 {
+  font-size: 1.65em;
+}
+
+.studio-immersive .ProseMirror h2 {
+  font-size: 1.4em;
+}
+
+.studio-immersive .ProseMirror h3 {
+  font-size: 1.2em;
+}
+
+.studio-immersive .ProseMirror h4,
+.studio-immersive .ProseMirror h5,
+.studio-immersive .ProseMirror h6 {
+  font-size: 1.05em;
+}
+
+/* 首个标题不额外撑开顶部留白 */
+.studio-immersive .ProseMirror> :first-child {
+  margin-top: 0;
+}
+
+/* ── 行内样式 ────────────────────────────────────────────────── */
+.studio-immersive .ProseMirror strong {
+  font-weight: 700;
+  color: var(--studio-heading, #ffffff);
+}
+
+.studio-immersive .ProseMirror em {
+  font-style: italic;
+}
+
+.studio-immersive .ProseMirror a {
+  color: var(--studio-link, #7dd3fc);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.studio-immersive .ProseMirror mark {
+  background: var(--studio-mark-bg, rgba(215, 239, 131, 0.28));
+  color: var(--studio-mark-fg, inherit);
+  border-radius: 0.2em;
+  padding: 0 0.15em;
+}
+
+.studio-immersive .ProseMirror code {
+  background: var(--studio-code-inline-bg, rgba(255, 255, 255, 0.1));
+  color: var(--studio-code-inline-text, inherit);
+  border-radius: 0.35em;
+  padding: 0.1em 0.35em;
+  font-family: var(--app-font-mono, monospace);
+  font-size: 0.88em;
+  text-indent: 0;
+}
+
+/* ── 引用 / 分割线 ───────────────────────────────────────────── */
+.studio-immersive .ProseMirror blockquote {
+  margin: 1.2em 0;
+  padding: 0.2em 0 0.2em 1.1em;
+  border-left: 3px solid var(--studio-quote-border, rgba(255, 255, 255, 0.25));
+  background: var(--studio-quote-bg, transparent);
+  border-radius: 0 0.4rem 0.4rem 0;
+  color: var(--studio-text-muted, #9aa4b2);
+}
+
+.studio-immersive .ProseMirror blockquote p {
+  text-indent: 0;
+}
+
+.studio-immersive .ProseMirror hr {
+  margin: 2.2em auto;
+  width: 42%;
+  border: 0;
+  border-top: 1px solid var(--studio-hr, rgba(255, 255, 255, 0.18));
+}
+
+/* ── 列表 ────────────────────────────────────────────────────── */
+.studio-immersive .ProseMirror ul,
+.studio-immersive .ProseMirror ol {
+  margin: 0.6em 0;
+  padding-left: 1.6em;
+}
+
+.studio-immersive .ProseMirror li {
+  margin: 0.25em 0;
+}
+
+.studio-immersive .ProseMirror li p {
+  margin: 0;
+  text-indent: 0;
+}
+
+/* 任务清单（- [ ]） */
+.studio-immersive .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.2em;
+}
+
+.studio-immersive .ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5em;
+}
+
+.studio-immersive .ProseMirror ul[data-type="taskList"] li>label {
+  flex: 0 0 auto;
+  margin-top: 0.55em;
+}
+
+.studio-immersive .ProseMirror ul[data-type="taskList"] li>div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.studio-immersive .ProseMirror input[type="checkbox"] {
+  accent-color: var(--studio-link, #7dd3fc);
+}
+
+/* ── 代码块 ──────────────────────────────────────────────────── */
+.studio-immersive .ProseMirror pre {
+  margin: 1.2em 0;
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+  border-radius: 0.7rem;
+  background: var(--studio-code-bg, rgba(0, 0, 0, 0.35));
+  color: var(--studio-code-text, #e6e6e6);
+  font-family: var(--app-font-mono, monospace);
+  font-size: 0.86em;
+  line-height: 1.7;
+  text-indent: 0;
+}
+
+.studio-immersive .ProseMirror pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  border-radius: 0;
+}
+
+/* ── 表格 ────────────────────────────────────────────────────── */
+.studio-immersive .ProseMirror table {
+  width: 100%;
+  margin: 1.2em 0;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  text-indent: 0;
+}
+
+.studio-immersive .ProseMirror th,
+.studio-immersive .ProseMirror td {
+  border: 1px solid var(--studio-border, rgba(255, 255, 255, 0.14));
+  padding: 0.45em 0.7em;
+  text-align: left;
+  vertical-align: top;
+}
+
+.studio-immersive .ProseMirror th {
+  background: var(--studio-th-bg, rgba(255, 255, 255, 0.06));
+  color: var(--studio-heading, #ffffff);
+  font-weight: 600;
+}
+
+/* 选中单元格 */
+.studio-immersive .ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--studio-link, #7dd3fc) 14%, transparent);
+}
+
+/* ProseMirror 表格用 div 包了一层定位上下文 */
+.studio-immersive .ProseMirror .tableWrapper {
+  position: relative;
+  overflow-x: auto;
+}
+
+.studio-immersive .ProseMirror td,
+.studio-immersive .ProseMirror th {
+  position: relative;
+}
+
+/* ── 图片 ────────────────────────────────────────────────────── */
+.studio-immersive .ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.2em auto;
+  border-radius: 0.6rem;
+}
+
+/* 拖入图片时的高亮 */
+.studio-immersive .ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid var(--studio-link, #7dd3fc);
+  outline-offset: 2px;
+}
+
+/* ── 只读（沉浸阅读）时去掉光标 ──────────────────────────────── */
+.studio-immersive .ProseMirror[contenteditable="false"] {
+  caret-color: transparent;
+}
+
+/* ────────────────────────────────────────────────────────────────
+   只读分享页 · 写作模式排版
+   沉浸编辑器的规则挂在 .ProseMirror 上；分享页渲染的是 MarkdownRenderer
+   产出的普通 HTML，这里复用同一套字号 / 行高 / 首行缩进，保证观感一致。
+   ──────────────────────────────────────────────────────────────── */
+.studio-immersive-read {
+  max-width: 54rem;
+  margin: 0 auto;
+  color: var(--studio-text, #e6e6e6);
+  font-size: 19px;
+  line-height: 2;
+  letter-spacing: 0.01em;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.studio-immersive-read p {
+  margin: 0.55em 0;
+  text-indent: 2em;
+}
+
+.studio-immersive-read h1,
+.studio-immersive-read h2,
+.studio-immersive-read h3,
+.studio-immersive-read h4,
+.studio-immersive-read h5,
+.studio-immersive-read h6 {
+  margin: 1.8em 0 0.8em;
+  text-indent: 0;
+  color: var(--studio-heading, #ffffff);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+/* MarkdownRenderer 给 h1/h2 的内联下划线在写作模式里不需要 */
+.studio-immersive-read h1,
+.studio-immersive-read h2 {
+  padding-bottom: 0 !important;
+  border-bottom: none !important;
+}
+
+.studio-immersive-read h1 {
+  font-size: 1.65em;
+}
+
+.studio-immersive-read h2 {
+  font-size: 1.4em;
+}
+
+.studio-immersive-read h3 {
+  font-size: 1.2em;
+}
+
+.studio-immersive-read h4,
+.studio-immersive-read h5,
+.studio-immersive-read h6 {
+  font-size: 1.05em;
+}
+
+.studio-immersive-read> :first-child {
+  margin-top: 0;
+}
+
+.studio-immersive-read strong {
+  font-weight: 700;
+  color: var(--studio-heading, #ffffff);
+}
+
+.studio-immersive-read ul,
+.studio-immersive-read ol {
+  margin: 0.6em 0;
+  padding-left: 1.6em;
+}
+
+.studio-immersive-read li {
+  margin: 0.25em 0;
+}
+
+.studio-immersive-read li p {
+  margin: 0;
+  text-indent: 0;
+}
+
+.studio-immersive-read img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.2em auto;
+  border-radius: 0.6rem;
+}
+
+/* 分享页目录跳转：给粘性页头留出空间 */
+.studio-read :is(h1, h2, h3, h4, h5, h6),
+.studio-immersive-read :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 5.5rem;
+}

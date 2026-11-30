@@ -2,7 +2,7 @@
  * 场景元数据：纯类型 + 纯数据 + 纯函数。
  *
  * 这个文件故意不写 "use client"，让 Server 与 Client 两端都能安全 import：
- *   - Server Action（如 dailyCheckin）需要 getSceneCopy / SceneType
+ *   - Server 端逻辑需要 getSceneCopy / SceneType
  *   - Client 组件 & SceneContext 也需要同一份 SceneCopy 映射
  *
  * 若要新增场景，同步改：
@@ -21,16 +21,16 @@ export type SceneType = "rain" | "snow" | "cloud";
  * 每个字段语义约定（新增场景时按同样句式填）：
  *  - labelShort        ：场景选择器 / 顶栏 Tab 等窄空间显示名（1~2 字）
  *  - labelLong         ：标题/文档内需要更明确的长名（2~4 字）
- *  - roomTitle         ：首页 / 自习室大标题（4~6 字）
+ *  - roomTitle         ：首页 / 书桌大标题（4~6 字）
  *  - roomSlogan        ：标题下的副标题（一句氛围感短文案）
- *  - explorerTitle     ：智能体面板标题（4 字以内）
- *  - explorerSubtitle  ：智能体面板副标题说明
- *  - explorerButtonLabel ：打开智能体按钮的 tooltip / aria-label
- *  - footprintLabel    ：打卡页的「足迹」标题（4 字以内，用于"xxx足迹"等合成处可单独用）
- *  - footprintHeading  ：打卡页 Heatmap 上方的完整标题（如 "雨林足迹" / "雪日足迹"）
- *  - visitButtonLabel  ：首页打卡按钮主文案（4 字）
- *  - visitSuccessToast ：打卡成功 toast 主文案
- *  - visitRecordText   ：打卡记录里的动作文字（4 字，"到访雨林"）
+ *  - explorerTitle     ：织宝面板标题（4 字以内）
+ *  - explorerSubtitle  ：织宝面板副标题说明
+ *  - explorerButtonLabel ：打开织宝按钮的 tooltip / aria-label
+ *  - footprintLabel    ：记录页的「足迹」标题（4 字以内）
+ *  - footprintHeading  ：记录页上方的完整标题（如 "雨林足迹" / "雪日足迹"）
+ *  - visitButtonLabel  ：写下记录按钮主文案（4 字）
+ *  - visitSuccessToast ：记录成功 toast 主文案
+ *  - visitRecordText   ：记录里的动作文字（4 字，"写下笔记"）
  *  - sceneHint         ：场景选择卡片里的 hint 文案
  */
 export interface SceneCopy {
@@ -53,46 +53,46 @@ export const SCENE_COPY: Record<SceneType, SceneCopy> = {
   rain: {
     labelShort: "雨林",
     labelLong: "雨林",
-    roomTitle: "雨林自习室",
-    roomSlogan: "在雨声中沉浸，让每一段专注都有节奏。",
+    roomTitle: "雨林书桌",
+    roomSlogan: "在雨声里写字，让每一个念头都有落脚的地方。",
     explorerTitle: "探索雨林",
-    explorerSubtitle: "你的学习智能体",
+    explorerSubtitle: "你的笔记助手",
     explorerButtonLabel: "打开探索雨林",
     footprintLabel: "足迹",
     footprintHeading: "雨林足迹",
-    visitButtonLabel: "来访雨林",
-    visitSuccessToast: "雨林又多了你的足迹 🌿",
-    visitRecordText: "到访雨林",
+    visitButtonLabel: "写一笔",
+    visitSuccessToast: "记下了，雨林又多了一页笔记 🌿",
+    visitRecordText: "写下笔记",
     sceneHint: "雨林视频背景",
   },
   snow: {
     labelShort: "雪日",
     labelLong: "雪日",
-    roomTitle: "雪日自习室",
-    roomSlogan: "在雪落中入定，让每一段专注都安静而坚定。",
+    roomTitle: "雪日书桌",
+    roomSlogan: "在雪落里慢慢写，让想法安静地落成文字。",
     explorerTitle: "漫步雪林",
-    explorerSubtitle: "你的学习智能体",
+    explorerSubtitle: "你的笔记助手",
     explorerButtonLabel: "打开漫步雪林",
     footprintLabel: "足迹",
     footprintHeading: "雪日足迹",
-    visitButtonLabel: "来访雪日",
-    visitSuccessToast: "雪地里又多了你的一串脚印 ❄️",
-    visitRecordText: "到访雪日",
+    visitButtonLabel: "写一笔",
+    visitSuccessToast: "记下了，雪地里多了一页笔记 ❄️",
+    visitRecordText: "写下笔记",
     sceneHint: "冬日雪景背景",
   },
   cloud: {
     labelShort: "暖云",
     labelLong: "暖云",
-    roomTitle: "暖云自习室",
-    roomSlogan: "在云影里舒展，让每一段专注都柔软而悠长。",
+    roomTitle: "暖云书桌",
+    roomSlogan: "在云影里舒展，随手记下每天的想法与心情。",
     explorerTitle: "云间漫游",
-    explorerSubtitle: "你的学习智能体",
+    explorerSubtitle: "你的笔记助手",
     explorerButtonLabel: "打开云间漫游",
     footprintLabel: "足迹",
     footprintHeading: "暖云足迹",
-    visitButtonLabel: "来访暖云",
-    visitSuccessToast: "云朵里又留下了你的印记 ☁️",
-    visitRecordText: "到访暖云",
+    visitButtonLabel: "写一笔",
+    visitSuccessToast: "记下了，云朵里多了一页笔记 ☁️",
+    visitRecordText: "写下笔记",
     sceneHint: "云层阳光背景",
   },
 };

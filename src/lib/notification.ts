@@ -19,11 +19,11 @@ import { prisma } from "@/lib/prisma";
 // ---- 类型 ----
 
 export type NotificationType =
-  | "reminder"      // 学习提醒（"今天还有算法任务未完成"）
-  | "analysis"      // 分析结果（"算法连续3天未完成，需要增加练习"）
-  | "report"        // 报告推送（"本周学习报告已生成"）
-  | "encouragement" // 鼓励（"连续7天打卡，继续保持！"）
-  | "system";       // 系统通知（计划调整成功等）
+  | "reminder"      // 记录提醒（"今天还没写下什么，要不要记一句？"）
+  | "analysis"      // 分析结果（"你最近的笔记里多次提到同一件事"）
+  | "report"        // 报告推送（"本周笔记回顾已生成"）
+  | "encouragement" // 鼓励（"这周你写下了 5 篇笔记，继续保持！"）
+  | "system";       // 系统通知（记忆更新成功等）
 
 export interface NotificationRecord {
   id: string;
@@ -201,7 +201,7 @@ export async function deleteNotification(
  * 清理 N 天前的通知（防止数据膨胀），已读未读一并删除。
  *
  * 只保留最近 N 天：通知是易耗内容，7 天前还没被点开的基本就是没打动用户，
- * 留着只占空间。用户真正做过什么（打卡、改计划）记在各自的表里，不会因为
+ * 留着只占空间。用户真正做过什么（写笔记、改记忆）记在各自的表里，不会因为
  * 删通知而丢失。
  *
  * 由每日分析流程在跑完后调用（见 /api/agent/daily-run）。

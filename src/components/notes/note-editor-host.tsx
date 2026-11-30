@@ -1,9 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
+import { ClockCounterClockwise, ShareNetwork } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { MarkdownStudio } from "@/components/studio/markdown-studio";
+import type { WritingMode } from "@/components/studio/editor-pane";
+import type { StudioThemeValue } from "@/lib/studio/prefs-cookie";
+import { NoteHistoryPanel } from "@/components/notes/note-history-panel";
+import { NoteShareDialog } from "@/components/notes/note-share-dialog";
 import {
   diffLines,
   mergeWithDecisions,
@@ -15,6 +20,29 @@ import {
 
 interface NoteEditorHostProps {
   note: { id: string; title: string; content: string };
+  /** 从笔记库「沉浸创作」入口进来时直接落到沉浸式写作模式 */
+  initialWritingMode?: WritingMode;
+  initialFocusMode?: boolean;
+  /** 服务端 cookie 解析出的上次主题（首帧直出，避免顶栏先闪默认配色） */
+  initialTheme?: StudioThemeValue;
+  /** 首次进入时收起设置 / AI 面板（新建笔记） */
+  initialPanelsHidden?: boolean;
+  /** 首次进入时强制展开设置 / AI 面板，无视上次记忆（新建笔记） */
+  initialPanelsOpen?: boolean;
+}
+
+/**
+ * 右下角提示挂在 body 上，读不到 `.studio-root` 作用域里的主题色变量，
+ * 所以弹出前从工作室根节点取一次当前主色，写成内联样式带过去。
+ */
+function studioToastStyle(): CSSProperties | undefined {
+  const root = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".studio-root");
+  if (!root) return undefined;
+  const styles = getComputedStyle(root);
+  const background = styles.getPropertyValue("--primary").trim();
+  const color = styles.getPropertyValue("--primary-foreground").trim();
+  if (!background || !color) return undefined;
+  return { background, color, borderColor: background };
 }
 
 /** GET /api/notes/[id]/proposals 返回的提案行 */
@@ -44,7 +72,14 @@ interface Review {
 // · M3：AI 流结束后拉 pending 提案 → 编辑器右栏内联 diff，逐段 放弃/应用；
 //   应用走 proposals/apply（事务里校验 baseHash、写版本快照、重建索引）
 // · 沉浸模式：页面在 (editor) 路由组，无站点导航；ESC 直接回笔记库
-export function NoteEditorHost({ note }: NoteEditorHostProps) {
+export function NoteEditorHost({
+  note,
+  initialWritingMode,
+  initialFocusMode,
+  initialTheme,
+  initialPanelsHidden,
+  initialPanelsOpen,
+}: NoteEditorHostProps) {
   const router = useRouter();
 
   // live 跟踪编辑器当前已保存的正文/标题，作为 diff 的「改动前」基准。
@@ -59,6 +94,12 @@ export function NoteEditorHost({ note }: NoteEditorHostProps) {
   }, []);
   const [review, setReview] = useState<Review | null>(null);
   const [busy, setBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  // 跟随编辑器当前写作模式：分享时记录排版样式
+  const [writingMode, setWritingMode] = useState<WritingMode>(
+    initialWritingMode ?? "markdown"
+  );
   // 提交后回写编辑器内容（服务端已落库，不再触发自动保存）
   const [contentOverride, setContentOverride] = useState<{
     content: string;
@@ -96,28 +137,72 @@ export function NoteEditorHost({ note }: NoteEditorHostProps) {
     [patchNote, updateLive]
   );
 
-  // AI 流结束后拉取最新一条 pending 提案，进入内联对照
-  const fetchProposal = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/notes/${note.id}/proposals?status=pending`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const list: PendingProposal[] = Array.isArray(data.proposals)
-        ? data.proposals
-        : [];
-      const proposal = list[0];
-      if (!proposal) return;
-      // 基准取「已保存正文」：编辑区此刻显示的就是它
-      const lines = diffLines(liveRef.current.content, proposal.newContent);
-      setReview({ proposal, lines, hunks: splitHunks(lines), decisions: {} });
-    } catch {
-      // 拉取失败不阻塞编辑器
-    }
-  }, [note.id]);
+  // 历史版本恢复成功：服务端已落库，直接回写编辑器并同步基准
+  const handleRestored = useCallback(
+    (saved: { id: string; title: string; content: string }) => {
+      updateLive({ title: saved.title, content: saved.content });
+      setContentOverride({ content: saved.content, nonce: Date.now() });
+      toast.success("已恢复到该历史版本");
+    },
+    [updateLive]
+  );
 
-  const handleAiStreamEnd = useCallback(() => {
-    void fetchProposal();
-  }, [fetchProposal]);
+  // AI 流结束后拉取最新一条 pending 提案，进入内联对照。
+  // retry：模型说完「已生成」到 DB 落库之间可能有极短的时序差（工具在服务端
+  // 流式执行，客户端拿到工具结果时通常已提交），重试几次把这种抖动兜掉。
+  const fetchProposal = useCallback(
+    async (options?: { retry?: boolean }) => {
+      const attempts = options?.retry ? 3 : 1;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+          const res = await fetch(`/api/notes/${note.id}/proposals?status=pending`);
+          if (!res.ok) return null;
+          const data = await res.json();
+          const list: PendingProposal[] = Array.isArray(data.proposals)
+            ? data.proposals
+            : [];
+          const proposal = list[0];
+          if (!proposal) {
+            if (attempt < attempts - 1) {
+              await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+              continue;
+            }
+            return null;
+          }
+          // 基准取「已保存正文」：编辑区此刻显示的就是它
+          const lines = diffLines(liveRef.current.content, proposal.newContent);
+          // 同一条提案重复拉取时保留用户已做的逐段取舍
+          setReview((prev) =>
+            prev?.proposal.id === proposal.id
+              ? prev
+              : { proposal, lines, hunks: splitHunks(lines), decisions: {} }
+          );
+          return proposal;
+        } catch {
+          // 拉取失败不阻塞编辑器
+          return null;
+        }
+      }
+      return null;
+    },
+    [note.id]
+  );
+
+  const handleAiStreamEnd = useCallback(
+    async (info?: { claimedProposalWithoutTool?: boolean }) => {
+      const proposal = await fetchProposal({ retry: true });
+      // AI 嘴上说生成了、但整轮没调工具 / 工具也失败：宿主这边确实没有
+      // pending 提案可渲染。别让用户对着空正文区找 diff，直接提示重试。
+      if (!proposal && info?.claimedProposalWithoutTool) {
+        toast.error("AI修改失败", {
+          description: "AI 只描述了改动，没有真正生成提案，再对它说一次即可。",
+          style: studioToastStyle(),
+          classNames: { description: "text-current! opacity-80" },
+        });
+      }
+    },
+    [fetchProposal]
+  );
 
   // AI 回复里的「导入笔记」：把图追加到已保存正文，落一条提案后立即打开内联 diff。
   // 不直接改正文——与 Agent 的 proposeNoteEdit 走同一条确认链路。
@@ -248,6 +333,10 @@ export function NoteEditorHost({ note }: NoteEditorHostProps) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
+      // 沉浸模式自己处理 ESC（退出到对照），已经 preventDefault 的不再退页面
+      if (event.defaultPrevented) return;
+      // 历史抽屉 / 分享弹窗自己处理 ESC，不退回笔记库
+      if (historyOpen || shareOpen) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
         return;
@@ -260,7 +349,7 @@ export function NoteEditorHost({ note }: NoteEditorHostProps) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [router, review, busy, reject]);
+  }, [router, review, busy, reject, historyOpen]);
 
   const diffReview = useMemo(
     () =>
@@ -298,8 +387,51 @@ export function NoteEditorHost({ note }: NoteEditorHostProps) {
         onRename={handleRename}
         backHref="/notes"
         backLabel="笔记库"
+        defaultWritingMode={initialWritingMode}
+        defaultFocusMode={initialFocusMode}
+        initialTheme={initialTheme}
+        defaultPanelsHidden={initialPanelsHidden}
+        defaultPanelsOpen={initialPanelsOpen}
+        onWritingModeChange={setWritingMode}
         contentOverride={contentOverride}
         diffReview={diffReview}
+        headerActions={
+          <>
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-foreground/10 bg-foreground/[0.04] px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground sm:flex"
+            >
+              <ClockCounterClockwise className="size-3.5" />
+              历史
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-foreground/10 bg-foreground/[0.04] px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground sm:flex"
+            >
+              <ShareNetwork className="size-3.5" />
+              分享
+            </button>
+          </>
+        }
+        // 挂进 studio-root 内部，抽屉继承当前文档主题的配色变量
+        overlay={
+          <>
+            <NoteHistoryPanel
+              noteId={note.id}
+              open={historyOpen}
+              onClose={() => setHistoryOpen(false)}
+              onRestored={handleRestored}
+            />
+            <NoteShareDialog
+              noteId={note.id}
+              mode={writingMode}
+              open={shareOpen}
+              onClose={() => setShareOpen(false)}
+            />
+          </>
+        }
         ai={{
           context: { kind: "note", refId: note.id },
           onStreamEnd: handleAiStreamEnd,

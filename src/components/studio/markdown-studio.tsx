@@ -1,19 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowCounterClockwise,
   ArrowsInSimple,
   ArrowsOutSimple,
+  BookOpen,
   CaretLeft,
   ChatCircleText,
   Check,
   CheckCircle,
   CaretDown,
+  Code,
+  Columns,
   DotsSixVertical,
   DownloadSimple,
-  Eye,
+  Feather,
   List,
   Moon,
   PencilSimple,
@@ -22,22 +25,35 @@ import {
   Sparkle,
   Spinner,
   Sun,
+  TextAa,
   TreeEvergreen,
   WarningCircle,
+  X,
   CloudSun,
   Leaf,
   type IconWeight,
 } from "@phosphor-icons/react";
-import { EditorPane, type EditorPaneHandle, type EditorPaneMode } from "./editor-pane";
+import { toast } from "sonner";
+import { EditorPane, type EditorPaneHandle, type WritingMode } from "./editor-pane";
 import type { InlineDiffProps } from "@/components/notes/inline-diff";
 import { OutlinePanel } from "./outline-panel";
+import { FocusOutline } from "./focus-outline";
 import { AiChatPanel, type AiChatThread } from "./ai-chat-panel";
+import { useImmersivePrefs, IMMERSIVE_LIMITS, type ImmersivePrefs } from "./use-immersive-prefs";
+import { IMMERSIVE_MAX_CHARS } from "./immersive-editor";
+import {
+  findIncompatibleSyntax,
+  IMMERSIVE_INCOMPATIBLE_LABEL,
+} from "@/lib/studio/immersive-compat";
+import { countWords } from "@/lib/studio/word-count";
 import {
   DiagramImportProvider,
   type ImportDiagramFn,
 } from "@/components/ai/diagram-import-context";
 import { extractHeadings } from "@/lib/studio/outline";
+import { SCENE_BACKGROUNDS } from "@/lib/scene-backgrounds";
 import { useStudioTheme, type StudioPreset, type CSSVarStyle } from "./use-studio-theme";
+import { writeStudioPrefsCookie, type StudioThemeValue } from "@/lib/studio/prefs-cookie";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import AccordionGallery, { type GalleryItem } from "./accordion-gallery";
 import type { BgGalleryItem } from "./bg-accordion-gallery";
@@ -123,7 +139,7 @@ export interface MarkdownStudioProps {
     context?: Record<string, string>;
     fetchLatest?: () => Promise<string | null>;
     /** AI 流结束后回调（note 宿主借此拉取 pending 提案渲染内联 diff） */
-    onStreamEnd?: () => void;
+    onStreamEnd?: (info?: { claimedProposalWithoutTool?: boolean }) => void;
     /** AI 回复里的 mermaid 图「导入笔记」：由宿主生成提案并打开 diff；不传则不显示按钮 */
     onImportDiagram?: ImportDiagramFn;
   };
@@ -138,8 +154,25 @@ export interface MarkdownStudioProps {
   /** 新建计划跳转（?focusAi=1）：进入后自动聚焦 AI 输入框并预填引导语 */
   autoFocusAi?: boolean;
   readOnly?: boolean;
-  /** 进入时的默认视图模式；缺省沿用 readOnly ? 专注阅读 : 左右对照 */
-  defaultMode?: EditorPaneMode;
+  /** 写作模式（markdown 源码 / immersive TipTap） */
+  defaultWritingMode?: WritingMode;
+  /**
+   * 服务端从 cookie 解析出的上次主题。
+   * 传入后 SSR 首帧直接就是上次的样子，避免进入笔记时顶栏先闪一下默认（雨林）配色。
+   */
+  initialTheme?: StudioThemeValue;
+  /** 专注模式：true = 隐藏 AI、目录、顶栏（鼠标贴顶或 Alt 唤出）；默认 false = 显示全部 */
+  defaultFocusMode?: boolean;
+  /** 首次进入时隐藏左侧设置/目录与右侧 AI 面板（新建笔记走写作专注态时用） */
+  defaultPanelsHidden?: boolean;
+  /** 首次进入时强制展开设置/目录与 AI 面板，无视上次记忆（新建笔记用） */
+  defaultPanelsOpen?: boolean;
+  /** 宿主追加到顶栏右侧的自定义按钮（如笔记历史） */
+  headerActions?: ReactNode;
+  /** 宿主挂载在 studio-root 内的浮层（继承当前主题 CSS 变量，如历史版本抽屉） */
+  overlay?: ReactNode;
+  /** 写作模式变化时通知宿主（分享时按该模式记录排版） */
+  onWritingModeChange?: (mode: WritingMode) => void;
 }
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -148,6 +181,57 @@ type PanelKey = "outline" | "editor" | "ai";
 const SAVE_DEBOUNCE_MS = 1200;
 const AI_PANEL_WIDTH = 380;
 const AI_PANEL_EXPANDED_WIDTH = 640;
+const FOCUS_STATE_KEY = "studio-focus-mode:v1";
+const WRITING_STATE_KEY = "studio-writing-mode:v1";
+const OUTLINE_OPEN_KEY = "studio-outline-open:v1";
+const AI_OPEN_KEY = "studio-ai-open:v1";
+
+const WRITING_OPTIONS: {
+  value: WritingMode;
+  label: string;
+  hint: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { value: "markdown", label: "Markdown", hint: "左右对照，源码 + 渲染", icon: Code },
+  { value: "immersive", label: "写作", hint: "全所见即所得创作", icon: Feather },
+];
+
+/** 存储里的模式值不可信，逐项校验 */
+function readStoredWritingMode(): WritingMode | null {
+  try {
+    const saved = window.localStorage.getItem(WRITING_STATE_KEY);
+    if (saved === "markdown" || saved === "immersive") return saved;
+  } catch {
+    // 隐私模式
+  }
+  return null;
+}
+function readStoredFocusMode(): boolean | null {
+  try {
+    const saved = window.localStorage.getItem(FOCUS_STATE_KEY);
+    if (saved === "1" || saved === "0") return saved === "1";
+  } catch {
+    // 隐私模式
+  }
+  return null;
+}
+/** 目录（写作模式下的设置面板）/ AI 面板的展开状态 */
+function readStoredToggle(key: string): boolean | null {
+  try {
+    const saved = window.localStorage.getItem(key);
+    if (saved === "1" || saved === "0") return saved === "1";
+  } catch {
+    // 隐私模式
+  }
+  return null;
+}
+function writeStoredToggle(key: string, value: boolean) {
+  try {
+    window.localStorage.setItem(key, value ? "1" : "0");
+  } catch {
+    // 隐私模式忽略
+  }
+}
 
 export function MarkdownStudio({
   document,
@@ -162,15 +246,49 @@ export function MarkdownStudio({
   contentOverride,
   autoFocusAi = false,
   readOnly = false,
-  defaultMode,
+  defaultWritingMode,
+  initialTheme,
+  defaultFocusMode,
+  defaultPanelsHidden = false,
+  defaultPanelsOpen = false,
+  headerActions,
+  overlay,
+  onWritingModeChange,
 }: MarkdownStudioProps) {
   const aiEnabled = !readOnly && Boolean(ai);
   const router = useRouter();
   const [content, setContent] = useState(document.content);
-  const [mode, setMode] = useState<EditorPaneMode>(defaultMode ?? (readOnly ? "focus" : "split"));
-  const [outlineOpen, setOutlineOpen] = useState(true);
-  const [aiOpen, setAiOpen] = useState(aiEnabled);
+
+  const [writingMode, setWritingMode] = useState<WritingMode>(() => {
+    // 深链 ?view=immersive 进来时，超长笔记先留在 markdown，避免首帧整篇渲染
+    if (defaultWritingMode === "immersive" && document.content.length > IMMERSIVE_MAX_CHARS) {
+      return "markdown";
+    }
+    return defaultWritingMode ?? (readOnly ? "markdown" : "markdown");
+  });
+  const [focusMode, setFocusMode] = useState<boolean>(defaultFocusMode ?? readOnly);
+  const [outlineOpen, setOutlineOpen] = useState(
+    () => defaultPanelsOpen || !defaultPanelsHidden
+  );
+  const [aiOpen, setAiOpen] = useState(
+    () => aiEnabled && (defaultPanelsOpen || !defaultPanelsHidden)
+  );
   const [aiExpanded, setAiExpanded] = useState(false);
+  const { prefs: immersivePrefs, update: updateImmersivePrefs, reset: resetImmersivePrefs } =
+    useImmersivePrefs();
+  /** 沉浸模式下顶栏默认收起，鼠标移到顶部 / 按 Alt 才浮出 */
+  const [headerRevealed, setHeaderRevealed] = useState(false);
+  const [typographyOpen, setTypographyOpen] = useState(false);
+  const typographyRef = useRef<HTMLDivElement | null>(null);
+  const writingModeRef = useRef(writingMode);
+  const focusModeRef = useRef(focusMode);
+  useEffect(() => {
+    writingModeRef.current = writingMode;
+    onWritingModeChange?.(writingMode);
+  }, [writingMode, onWritingModeChange]);
+  useEffect(() => {
+    focusModeRef.current = focusMode;
+  }, [focusMode]);
 
   /* ── 编辑器预设套餐（7 套餐：3 场景 + 4 纯色，各绑定主题+背景） ── */
   const {
@@ -187,7 +305,7 @@ export function MarkdownStudio({
     opacityMin,
     opacityMax,
     opacityLabel,
-  } = useStudioTheme();
+  } = useStudioTheme(document.id, initialTheme);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   /* 移动端 Popover 点击外部自动关闭 */
@@ -273,7 +391,7 @@ export function MarkdownStudio({
         popover: {
           title: "文档工作台小指南 ✍️",
           description:
-            "这里是你的文档工作台：顶栏管主题与视图，下方分栏承载 目录 / 正文 / AI 助手，三栏位置还能自由调整。几步带你上手。",
+            "这里是你的文档工作台：顶栏管主题与视图，下方分栏承载 目录 / 正文 / 织宝，三栏位置还能自由调整。几步带你上手。",
           showProgress: true,
           progressText: "{{current}} / {{total}}",
         },
@@ -283,7 +401,7 @@ export function MarkdownStudio({
         popover: {
           title: "工具栏",
           description:
-            "返回、标题重命名、主题预设（雨林/雪日/暖云…）与透明度、以及 目录 / AI / 编辑模式 的开关都在这里。",
+            "返回、标题重命名、主题预设（雨林/雪日/暖云…）与透明度、以及 目录 / 织宝 / 编辑模式 的开关都在这里。",
           side: "bottom",
           align: "start",
           showProgress: true,
@@ -319,9 +437,9 @@ export function MarkdownStudio({
       steps.push({
         element: resolveTourElement("[data-tour='studio-ai']"),
         popover: {
-          title: "AI 助手",
+          title: "织宝",
           description:
-            "右边是 AI 面板，选中文字提问、让它帮你改写文档都在这里，改完还能一键撤销。",
+            "右边是织宝，选中文字提问、让它帮你改写文档都在这里，改完还能一键撤销。",
           side: "left",
           align: "start",
           showProgress: true,
@@ -431,6 +549,81 @@ export function MarkdownStudio({
   }, []);
 
   const headings = useMemo(() => extractHeadings(content), [content]);
+  /** 沉浸状态条的字数（中文按字、西文按词） */
+  const wordCount = useMemo(() => countWords(content), [content]);
+
+  /** 切换写作模式（markdown ↔ immersive）。进入沉浸式整篇渲染前先做两道兜底检查。 */
+  const switchWritingMode = useCallback(
+    (next: WritingMode) => {
+      if (next === writingModeRef.current) return;
+      if (next === "immersive" && contentRef.current.length > IMMERSIVE_MAX_CHARS) {
+        toast.message("这篇笔记比较长，暂不整篇进入写作模式", {
+          description: "已保留 Markdown 对照，阅读与编辑都不受影响。",
+        });
+        return;
+      }
+      if (next === "immersive") {
+        const reason = findIncompatibleSyntax(contentRef.current);
+        if (reason) {
+          toast.message(`这篇笔记含${IMMERSIVE_INCOMPATIBLE_LABEL[reason]}，写作模式会改写原文`, {
+            description: "已留在 Markdown 对照；这些扩展语法在写作模式里暂不支持。",
+          });
+          return;
+        }
+      }
+      writingModeRef.current = next;
+      setWritingMode(next);
+      setTypographyOpen(false);
+      setHeaderRevealed(false);
+      if (!readOnly) {
+        try {
+          window.localStorage.setItem(WRITING_STATE_KEY, next);
+        } catch {
+          // 隐私模式忽略
+        }
+        // 镜像到 cookie：下次进笔记由服务端直接渲染成这个模式，不先出 Markdown 再切
+        writeStudioPrefsCookie({ writing: next });
+      }
+    },
+    [readOnly]
+  );
+
+  /** 专注模式：true = 隐藏 AI / 目录 / 顶栏；false = 全部显示。 */
+  const toggleFocusMode = useCallback(
+    (next?: boolean) => {
+      const target = next ?? !focusModeRef.current;
+      if (target === focusModeRef.current) return;
+      focusModeRef.current = target;
+      setFocusMode(target);
+      setHeaderRevealed(false);
+      if (!readOnly) {
+        try {
+          window.localStorage.setItem(FOCUS_STATE_KEY, target ? "1" : "0");
+        } catch {
+          // 隐私模式忽略
+        }
+        // 镜像到 cookie：专注模式下服务端首帧就不画顶栏，避免「先出现再收起」
+        writeStudioPrefsCookie({ focus: target });
+      }
+    },
+    [readOnly]
+  );
+  /** 目录 / 设置面板展开状态：切换时写入本地，下次进入笔记沿用 */
+  const setOutlineOpenPersisted = useCallback(
+    (next: boolean) => {
+      setOutlineOpen(next);
+      if (!readOnly) writeStoredToggle(OUTLINE_OPEN_KEY, next);
+    },
+    [readOnly]
+  );
+  /** AI 对话面板展开状态：与目录面板一样按用户上次选择恢复 */
+  const setAiOpenPersisted = useCallback(
+    (next: boolean) => {
+      setAiOpen(next);
+      if (!readOnly) writeStoredToggle(AI_OPEN_KEY, next);
+    },
+    [readOnly]
+  );
   // 目录高亮：阅读面板滚动时由 EditorPane 上报当前章节，点击目录时这里先行设置
   const [activeHeadingIndex, setActiveHeadingIndex] = useState<number | null>(null);
 
@@ -449,14 +642,14 @@ export function MarkdownStudio({
   const handleSelectionAction = useCallback((text: string) => {
     if (!aiEnabled) return;
     setQuote(text.length > 600 ? `${text.slice(0, 600)}…` : text);
-    setAiOpen(true);
+    setAiOpenPersisted(true);
     setMobileTab("ai");
-  }, [aiEnabled]);
+  }, [aiEnabled, setAiOpenPersisted]);
 
   // AI 流结束后：拉取最新文档 → 更新内容 → 标记已保存（可撤销）
-  const handleAiStreamEnd = useCallback(async () => {
+  const handleAiStreamEnd = useCallback(async (info?: { claimedProposalWithoutTool?: boolean }) => {
     // M3：先通知宿主（note 宿主据此拉 pending 提案，在正文区渲染内联 diff）
-    ai?.onStreamEnd?.();
+    ai?.onStreamEnd?.(info);
     if (!aiEnabled) return;
     if (!ai?.fetchLatest) return;
     try {
@@ -494,6 +687,143 @@ export function MarkdownStudio({
     setSaveState("dirty");
     setShowAiUndo(false);
   }, []);
+
+  /* ── 写作模式 / 专注模式：记住上次选择 + 快捷键 + 专注态行为 ──────── */
+
+  // 记住上次选择（深链 ?writing=immersive / ?focus=1 或宿主指定时优先）
+  useEffect(() => {
+    if (defaultWritingMode || readOnly) return;
+    const stored = readStoredWritingMode();
+    if (!stored) return;
+    if (
+      stored === "immersive" &&
+      (contentRef.current.length > IMMERSIVE_MAX_CHARS ||
+        findIncompatibleSyntax(contentRef.current))
+    ) {
+      return;
+    }
+    switchWritingMode(stored);
+  }, [defaultWritingMode, readOnly, switchWritingMode]);
+
+  useEffect(() => {
+    if (defaultFocusMode !== undefined || readOnly) return;
+    const stored = readStoredFocusMode();
+    if (stored === null) return;
+    toggleFocusMode(stored);
+  }, [defaultFocusMode, readOnly, toggleFocusMode]);
+
+  // 目录（设置）/ AI 面板：沿用上次展开状态；新建笔记按宿主指定强制展开/收起
+  useLayoutEffect(() => {
+    if (defaultPanelsHidden || defaultPanelsOpen || readOnly) return;
+    const stored = readStoredToggle(OUTLINE_OPEN_KEY);
+    if (stored !== null) setOutlineOpen(stored);
+  }, [defaultPanelsHidden, defaultPanelsOpen, readOnly]);
+
+  useLayoutEffect(() => {
+    if (defaultPanelsHidden || defaultPanelsOpen || readOnly || !aiEnabled) return;
+    const stored = readStoredToggle(AI_OPEN_KEY);
+    if (stored !== null) setAiOpen(stored);
+  }, [defaultPanelsHidden, defaultPanelsOpen, readOnly, aiEnabled]);
+
+  // Alt + 1/2 切换写作模式（Markdown / 写作），Alt + 3 切换专注模式。
+  // 同时支持 Ctrl/⌘ 但浏览器保留给标签页，实际生效的是 Alt。
+  useEffect(() => {
+    if (readOnly) return;
+    function onKeyDown(event: KeyboardEvent) {
+      const alt = event.altKey;
+      const meta = event.ctrlKey || event.metaKey;
+      if (!alt && !meta) return;
+      if (alt && meta) return;
+      const key = alt ? event.key : null;
+      if (!key) return;
+      if (key === "1") {
+        event.preventDefault();
+        switchWritingMode("markdown");
+      } else if (key === "2") {
+        event.preventDefault();
+        switchWritingMode("immersive");
+      } else if (key === "3" || key === "f" || key === "F") {
+        event.preventDefault();
+        toggleFocusMode();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [readOnly, switchWritingMode, toggleFocusMode]);
+
+  // AI 提案进来时先切回 Markdown 模式（diff 需要左右两栏），审阅结束后回到原写作模式
+  const preDiffWritingModeRef = useRef<WritingMode | null>(null);
+  useEffect(() => {
+    if (diffReview) {
+      if (writingModeRef.current === "immersive") {
+        preDiffWritingModeRef.current = "immersive";
+        switchWritingMode("markdown");
+      }
+      // diff 期间强制关闭专注模式（diff 弹条在顶栏）
+      if (focusModeRef.current) toggleFocusMode(false);
+      return;
+    }
+    const back = preDiffWritingModeRef.current;
+    if (back) {
+      preDiffWritingModeRef.current = null;
+      const stillSafe =
+        (back !== "immersive" ||
+          (contentRef.current.length <= IMMERSIVE_MAX_CHARS &&
+            !findIncompatibleSyntax(contentRef.current))) &&
+        !focusModeRef.current;
+      if (stillSafe) switchWritingMode(back);
+    }
+    // 审阅结束后回到之前的专注状态（仅当宿主没有显式指定）
+  }, [diffReview, switchWritingMode, toggleFocusMode]);
+
+  // 专注态 ESC 退出专注。capture 阶段拦截并 preventDefault，
+  // 宿主的「ESC 回笔记库」会检查 defaultPrevented 而不误触。
+  useEffect(() => {
+    if (!focusMode) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      if (typographyOpen) {
+        setTypographyOpen(false);
+        return;
+      }
+      toggleFocusMode(false);
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [focusMode, toggleFocusMode, typographyOpen]);
+
+  // 专注态顶栏自动收起：鼠标靠近顶部或按 Alt 才浮出
+  useEffect(() => {
+    if (!focusMode) {
+      setHeaderRevealed(false);
+      return;
+    }
+    function onPointerMove(event: PointerEvent) {
+      setHeaderRevealed(event.clientY <= 64);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Alt" || event.repeat) return;
+      setHeaderRevealed((v) => !v);
+    }
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [focusMode]);
+
+  // 排版设置弹层：点外部关闭
+  useEffect(() => {
+    if (!typographyOpen) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!typographyRef.current || typographyRef.current.contains(event.target as Node)) return;
+      setTypographyOpen(false);
+    }
+    window.addEventListener("mousedown", onPointerDown);
+    return () => window.removeEventListener("mousedown", onPointerDown);
+  }, [typographyOpen]);
 
   // 返回：有未保存改动 → 直接保存后离开；后台触发一次性退出动作（如重新拆分任务），不阻塞跳转。
   // 注意不能用 dirtyRef 判断：AI 改文档时服务端已落库、dirtyRef 为 false，但文档确实变了。
@@ -558,6 +888,7 @@ export function MarkdownStudio({
 
   // 面板重排后 FLIP 过渡：从旧位置平滑滑到新位置
   useLayoutEffect(() => {
+    const flipped: HTMLElement[] = [];
     for (const k of panelOrder) {
       const el = panelElRefs.current[k];
       const first = firstRectsRef.current[k];
@@ -566,12 +897,16 @@ export function MarkdownStudio({
       if (Math.abs(dx) < 0.5) continue;
       el.style.transition = "none";
       el.style.transform = `translateX(${dx}px)`;
+      flipped.push(el);
     }
+    firstRectsRef.current = {};
+    // 没有真的换位（比如首次挂载）就直接返回：否则这里会把面板上
+    // React 设置的 transition（宽度补间 / 写作模式的 none）覆盖成 transform，
+    // 导致展开面板时宽度瞬间到位、正文才慢慢让位。
+    if (flipped.length === 0) return;
     const raf1 = requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        for (const k of panelOrder) {
-          const el = panelElRefs.current[k];
-          if (!el) continue;
+        for (const el of flipped) {
           el.style.transition = "transform 300ms ease-out";
           el.style.transform = "";
         }
@@ -635,13 +970,36 @@ export function MarkdownStudio({
       ) : null}
       {/* 面板遮罩层（z-1）：统一保证文字可读 */}
       <div className="studio-surface-mask" aria-hidden />
-      {/* 顶栏独立保护（z-2）：14 高度的毛玻璃，避免顶栏文字和背景打架 */}
-      <div className="studio-header-mask" aria-hidden />
+      {/* 顶栏独立保护（z-2）：14 高度的毛玻璃，避免顶栏文字和背景打架
+          专注模式下顶栏是浮层，正文不应有这条"顶部横条"，隐藏掉 */}
+      {!focusMode && <div className="studio-header-mask" aria-hidden />}
 
-      {/* 顶栏：返回 + 标题 + （桌面=主题胶囊+tab组合）/（移动=tab+Sliders Popover）+ 保存状态 */}
+      {/* 专注态顶栏收起后的唤出入口：鼠标贴顶自动浮出，触屏点这个小胶囊。
+          写作模式不要这条横条 / 下拉图标（7 个主题一致），Markdown 专注态保持原样 */}
+      {focusMode && writingMode !== "immersive" && (
+        <button
+          type="button"
+          onClick={() => setHeaderRevealed((v) => !v)}
+          aria-label="显示工具栏"
+          className={`absolute left-1/2 top-0 z-40 -translate-x-1/2 rounded-b-full border border-t-0 border-foreground/10 bg-background/40 px-4 py-1 text-[10px] text-muted-foreground/60 backdrop-blur transition-all duration-300 hover:text-foreground ${
+            headerRevealed ? "pointer-events-none opacity-0" : "opacity-100"
+          }`}
+        >
+          <CaretDown className="size-3" />
+        </button>
+      )}
+
+      {/* 顶栏：返回 + 标题 + （桌面=主题胶囊+模式组合）/（移动=模式+Sliders Popover）+ 保存状态 */}
+      {/* 专注态改为浮层：不占正文高度，默认收起，鼠标贴顶 / Alt 唤出 */}
       <header
         data-tour="studio-toolbar"
-        className="relative z-30 flex h-14 shrink-0 items-center gap-3 border-b border-foreground/8 px-3 text-foreground sm:px-4"
+        className={
+          focusMode
+            ? `studio-header absolute inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-foreground/8 bg-background/70 px-3 text-foreground backdrop-blur-md transition-transform duration-300 ease-out sm:px-4 ${
+                headerRevealed ? "translate-y-0" : "-translate-y-full"
+              }`
+            : "studio-header relative z-30 flex h-14 shrink-0 items-center gap-3 border-b border-foreground/8 px-3 text-foreground sm:px-4"
+        }
       >
         <button
           type="button"
@@ -692,11 +1050,12 @@ export function MarkdownStudio({
           </button>
         )}
 
-        {/* 桌面端：顶栏中央胶囊 —— 预设套餐组 + 原有 tab 组合 */}
+        {/* 桌面端：顶栏中央胶囊 —— 预设套餐组 + 写作模式 + 专注模式 + 目录/AI */}
         <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 md:flex">
           <StudioPresetToolGroup
             preset={studioPreset}
             onPreset={setStudioPreset}
+            currentBackground={bgSrc}
             opacity={studioOpacity}
             onOpacity={setStudioOpacity}
             hasBg={hasBg}
@@ -705,42 +1064,76 @@ export function MarkdownStudio({
             opacityMax={opacityMax}
             opacityLabel={opacityLabel}
           />
-          <div className="flex items-center gap-0.5 rounded-full bg-foreground/[0.04] p-0.5">
-            <button
-              type="button"
-              onClick={() => setOutlineOpen((v) => !v)}
-              className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-200 ${
-                outlineOpen ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
-              }`}
-            >
-              <List className="size-3.5" />
-              目录
-            </button>
-            {aiEnabled && (
+          {!readOnly && (
+            <>
+              <div className="flex items-center gap-0.5 rounded-full bg-foreground/[0.04] p-0.5">
+                {WRITING_OPTIONS.map((option, index) => {
+                  const Icon = option.icon;
+                  const active = writingMode === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => switchWritingMode(option.value)}
+                      title={`${option.hint}（Alt + ${index + 1}）`}
+                      className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-200 ${
+                        active
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
+                      }`}
+                    >
+                      <Icon className="size-3.5" />
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
-                onClick={() => setAiOpen((v) => !v)}
+                onClick={() => toggleFocusMode()}
+                title={`专注模式（Alt + 3）`}
                 className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-200 ${
-                  aiOpen ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
+                  focusMode
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
                 }`}
               >
-                <ChatCircleText className="size-3.5" />
-                AI
+                <BookOpen className="size-3.5" />
+                {focusMode ? "专注" : "专注"}
               </button>
-            )}
-            {!readOnly && (
+            </>
+          )}
+          {!focusMode && (
+            <div className="flex items-center gap-0.5 rounded-full bg-foreground/[0.04] p-0.5">
               <button
                 type="button"
-                onClick={() => setMode(mode === "split" ? "focus" : "split")}
+                onClick={() => setOutlineOpenPersisted(!outlineOpen)}
+                title={writingMode === "immersive" ? "写作设置" : "目录"}
                 className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-200 ${
-                  mode === "focus" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
+                  outlineOpen ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
                 }`}
               >
-                <Eye className="size-3.5" />
-                {mode === "focus" ? "编辑模式" : "专注阅读"}
+                {writingMode === "immersive" ? (
+                  <Sliders className="size-3.5" />
+                ) : (
+                  <List className="size-3.5" />
+                )}
+                {writingMode === "immersive" ? "设置" : "目录"}
               </button>
-            )}
-          </div>
+              {aiEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setAiOpenPersisted(!aiOpen)}
+                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-200 ${
+                    aiOpen ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
+                  }`}
+                >
+                  <ChatCircleText className="size-3.5" />
+                  AI
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 移动端：顶栏右侧 Sliders Popover 承载主题工具组 */}
@@ -754,10 +1147,57 @@ export function MarkdownStudio({
           </button>
           {popoverOpen && (
             <div className="absolute right-0 top-12 z-40 w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl border border-foreground/12 bg-background/90 p-3 shadow-2xl backdrop-blur-lg">
+              {!readOnly && (
+                <div className="mb-3">
+                  <div className="mb-1.5 px-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
+                    写作模式
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {WRITING_OPTIONS.map((option) => {
+                      const Icon = option.icon;
+                      const active = writingMode === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => {
+                            switchWritingMode(option.value);
+                            setPopoverOpen(false);
+                          }}
+                          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] transition-colors ${
+                            active
+                              ? "bg-primary text-primary-foreground"
+                              : "text-foreground hover:bg-foreground/[0.06]"
+                          }`}
+                        >
+                          <Icon className="size-3.5" />
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleFocusMode();
+                      setPopoverOpen(false);
+                    }}
+                    className={`mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] transition-colors ${
+                      focusMode
+                        ? "bg-primary text-primary-foreground"
+                        : "text-foreground hover:bg-foreground/[0.06]"
+                    }`}
+                  >
+                    <BookOpen className="size-3.5" />
+                    {focusMode ? "退出专注" : "专注模式"}
+                  </button>
+                </div>
+              )}
               <StudioPresetToolGroup
                 stacked
                 preset={studioPreset}
                 onPreset={setStudioPreset}
+                currentBackground={bgSrc}
                 opacity={studioOpacity}
                 onOpacity={setStudioOpacity}
                 hasBg={hasBg}
@@ -769,6 +1209,8 @@ export function MarkdownStudio({
             </div>
           )}
         </div>
+
+        {headerActions}
 
         <button
           type="button"
@@ -791,8 +1233,9 @@ export function MarkdownStudio({
         {!readOnly && <SaveIndicator state={saveState} />}
       </header>
 
-      {/* 移动端 Tab 切换（桌面端隐藏） */}
-      <div className="flex shrink-0 border-b border-foreground/8 md:hidden">
+      {/* 移动端 Tab 切换（桌面端隐藏；专注模式和沉浸式写作没有目录/AI 可切） */}
+      {!focusMode && writingMode === "markdown" && (
+        <div className="flex shrink-0 border-b border-foreground/8 md:hidden">
         {(
           aiEnabled
             ? [
@@ -818,12 +1261,19 @@ export function MarkdownStudio({
             {tab.label}
           </button>
         ))}
-      </div>
+        </div>
+      )}
 
-      {/* 三栏主体（可拖拽排序；移动端按 Tab 切换显示） */}
-      <div className="flex min-h-0 flex-1">
+      {/* 三栏主体（可拖拽排序；移动端按 Tab 切换显示）
+          专注模式下 header 变成 absolute 不占 flex 空间，正文的顶部让位放在 EditorPane 里做，
+          这样正文底色能一直铺到视口顶部，不会留下一条异色横条 */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {panelOrder.map((key) => {
           if (key === "outline") {
+            // 专注模式下整个左栏（目录 / 排版设置）都隐藏
+            if (focusMode) return null;
+            // Markdown 模式显示目录面板；沉浸式写作显示排版设置面板
+            const immersiveWriting = writingMode === "immersive";
             return (
               <div
                 key={key}
@@ -831,17 +1281,38 @@ export function MarkdownStudio({
                 ref={(el) => {
                   panelElRefs.current["outline"] = el;
                 }}
-                className={`relative shrink-0 overflow-hidden transition-[width,transform] duration-300 ease-out ${
-                  outlineOpen ? "md:w-56 md:translate-x-0" : "md:w-0 md:-translate-x-6"
+                className={`studio-panel relative shrink-0 overflow-hidden ${
+                  // 写作模式的设置栏是浮层：宽度与正文让位必须同帧切换，
+                  // 否则会看到「面板先压住正文、正文再缩回去」
+                  immersiveWriting ? "" : "transition-[width] duration-300 ease-out"
+                } ${
+                  outlineOpen
+                    ? "md:w-56"
+                    : "md:w-0"
+                } ${
+                  // 写作模式：设置栏是浮层，覆盖在正文两侧，不挤压正文宽度
+                  immersiveWriting ? "md:absolute md:inset-y-0 md:left-0 md:z-30 md:shadow-2xl" : ""
                 } ${mobileTab === "outline" ? "flex w-full" : "hidden"} md:flex relative z-10`}
               >
-                <PanelGrip onPointerDown={(e) => startPanelDrag(e, "outline")} />
+                {!immersiveWriting && (
+                  <PanelGrip onPointerDown={(e) => startPanelDrag(e, "outline")} />
+                )}
                 <div className="flex h-full w-full md:w-56">
-                  <OutlinePanel
-                    headings={headings}
-                    onNavigate={handleNavigate}
-                    activeIndex={activeHeadingIndex}
-                  />
+                  {immersiveWriting ? (
+                    <ImmersiveSidebar
+                      wordCount={wordCount}
+                      saveState={saveState}
+                      prefs={immersivePrefs}
+                      onChange={updateImmersivePrefs}
+                      onReset={resetImmersivePrefs}
+                    />
+                  ) : (
+                    <OutlinePanel
+                      headings={headings}
+                      onNavigate={handleNavigate}
+                      activeIndex={activeHeadingIndex}
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -854,41 +1325,83 @@ export function MarkdownStudio({
                 ref={(el) => {
                   panelElRefs.current["editor"] = el;
                 }}
-                className={`relative min-w-0 flex-1 overflow-hidden md:block ${
-                  mobileTab === "doc" ? "block" : "hidden"
-                } ${aiFlash ? "studio-ai-flash" : ""} relative z-10`}
+                className={`${
+                  // 写作模式：整块是「书桌」底色，正文以居中的一页纸呈现
+                  writingMode === "immersive" ? "studio-desk" : "studio-canvas"
+                } relative min-w-0 flex-1 overflow-hidden md:block ${
+                  mobileTab === "doc" || focusMode || writingMode === "immersive" ? "block" : "hidden"
+                } ${focusMode ? "cursor-default studio-focus-readonly" : ""} ${
+                  aiFlash ? "studio-ai-flash" : ""
+                } relative z-10`}
+                style={
+                  writingMode === "immersive"
+                    ? ({
+                        // 设置栏 / AI 栏在写作模式里都是浮层：正文区把两侧宽度都让出来，
+                        // 于正文落在两者之间。展开 AI 时右侧仍留一小条底色，
+                        // 正文整体左移、盖掉原来左侧的一截底色
+                        "--studio-inset-left": !focusMode && outlineOpen ? "14rem" : "0px",
+                        "--studio-inset-right":
+                          !focusMode && aiOpen
+                            ? `${aiExpanded ? AI_PANEL_EXPANDED_WIDTH : AI_PANEL_WIDTH}px`
+                            : "0px",
+                      } as CSSProperties)
+                    : undefined
+                }
               >
-                <PanelGrip onPointerDown={(e) => startPanelDrag(e, "editor")} />
+                {writingMode === "markdown" && !focusMode && (
+                  <PanelGrip onPointerDown={(e) => startPanelDrag(e, "editor")} />
+                )}
                 <EditorPane
                   ref={editorRef}
                   value={content}
-                  mode={mode}
+                  writingMode={writingMode}
+                  focusMode={focusMode}
                   onChange={handleChange}
                   onSelectionAction={handleSelectionAction}
                   readOnly={readOnly}
                   selectionActionEnabled={aiEnabled}
+                  immersivePrefs={immersivePrefs}
                   headings={headings}
                   onActiveHeadingIndexChange={setActiveHeadingIndex}
+                  scrollMemoryKey={document.id}
                   diff={diffReview}
                 />
+                {/* 专注模式 + markdown：左侧细刻度目录，悬停展开完整目录 */}
+                {focusMode && writingMode === "markdown" && headings.length > 0 && (
+                  <FocusOutline
+                    headings={headings}
+                    activeIndex={activeHeadingIndex}
+                    onNavigate={handleNavigate}
+                  />
+                )}
               </main>
             );
           }
-          return (
-            <div
-              key={key}
-              data-tour="studio-ai"
-              ref={(el) => {
-                panelElRefs.current["ai"] = el;
-              }}
-              className={`relative shrink-0 overflow-hidden ${mobileTab === "ai" ? "flex w-full" : "hidden"} md:flex relative z-10`}
-              style={{
-                width: aiOpen ? (aiExpanded ? AI_PANEL_EXPANDED_WIDTH : AI_PANEL_WIDTH) : 0,
-                transform: aiOpen ? "translateX(0)" : "translateX(16px)",
-                transition: "width 300ms ease-out, transform 300ms ease-out",
-              }}
-            >
-              <PanelGrip onPointerDown={(e) => startPanelDrag(e, "ai")} />
+          if (key === "ai") {
+            // 专注模式自动隐藏 AI 面板
+            if (focusMode) return null;
+            return (
+              <div
+                key={key}
+                data-tour="studio-ai"
+                ref={(el) => {
+                  panelElRefs.current["ai"] = el;
+                }}
+                className={`studio-panel relative shrink-0 overflow-hidden ${
+                  // 写作模式：AI 面板也是浮层，覆盖在正文右侧
+                  writingMode === "immersive"
+                    ? "md:absolute md:inset-y-0 md:right-0 md:z-30 md:shadow-2xl"
+                    : ""
+                } ${mobileTab === "ai" ? "flex w-full" : "hidden"} md:flex relative z-10`}
+                style={{
+                  width: aiOpen ? (aiExpanded ? AI_PANEL_EXPANDED_WIDTH : AI_PANEL_WIDTH) : 0,
+                  // 写作模式浮层同上：宽度不补间，和正文让位在同一帧完成
+                  transition: writingMode === "immersive" ? "none" : "width 300ms ease-out",
+                }}
+              >
+              {writingMode === "markdown" && (
+                <PanelGrip onPointerDown={(e) => startPanelDrag(e, "ai")} />
+              )}
               <div className="flex h-full w-full">
                 <DiagramImportProvider value={ai?.onImportDiagram ?? null}>
                   <AiChatPanel
@@ -900,14 +1413,17 @@ export function MarkdownStudio({
                     aiExpanded={aiExpanded}
                     onToggleAiExpanded={() => setAiExpanded((v) => !v)}
                     autoFocus={autoFocusAi}
-                    starterPrompt={autoFocusAi ? "帮我把这份空计划填起来，我的目标是：" : undefined}
+                    starterPrompt={autoFocusAi ? "帮我起个头写这篇笔记，我想写的是：" : undefined}
+                    plainText={writingMode === "immersive"}
                   />
                 </DiagramImportProvider>
               </div>
             </div>
           );
+          }
         })}
       </div>
+      {overlay}
     </div>
   );
 }
@@ -921,6 +1437,8 @@ interface PresetToolGroupProps {
   stacked?: boolean;
   preset: StudioPreset;
   onPreset: (p: StudioPreset) => void;
+  /** 当前主题正在使用的背景图：画廊预览与真实背景保持一致 */
+  currentBackground: string | null;
   opacity: number;
   onOpacity: (n: number) => void;
   hasBg: boolean;
@@ -945,17 +1463,41 @@ const PRESET_OPTIONS: {
   { value: "matcha-pure", label: "抹茶", icon: Leaf, group: "pure" },
 ];
 
-/** 场景组背景图（AccordionGallery 用） */
-const SCENE_GALLERY_ITEMS: GalleryItem[] = [
-  { image: "/rain.webp", label: "雨林", value: "dark-rain" },
-  { image: "/snow.webp", label: "雪日", value: "light-snow" },
-  { image: "/cloud.webp", label: "暖云", value: "khaki-cloud" },
-];
+/** 场景组背景图：优先展示当前主题正在使用的那张，其余场景用各自首张 */
+function buildSceneGalleryItems(currentPreset: StudioPreset, currentBackground: string | null): GalleryItem[] {
+  return [
+    {
+      image:
+        currentPreset === "dark-rain" && currentBackground
+          ? currentBackground
+          : SCENE_BACKGROUNDS.rain[0],
+      label: "雨林",
+      value: "dark-rain",
+    },
+    {
+      image:
+        currentPreset === "light-snow" && currentBackground
+          ? currentBackground
+          : SCENE_BACKGROUNDS.snow[0],
+      label: "雪日",
+      value: "light-snow",
+    },
+    {
+      image:
+        currentPreset === "khaki-cloud" && currentBackground
+          ? currentBackground
+          : SCENE_BACKGROUNDS.cloud[0],
+      label: "暖云",
+      value: "khaki-cloud",
+    },
+  ];
+}
 
 function StudioPresetToolGroup({
   stacked = false,
   preset,
   onPreset,
+  currentBackground,
   opacity,
   onOpacity,
   hasBg,
@@ -982,6 +1524,10 @@ function StudioPresetToolGroup({
 
   const sceneOptions = PRESET_OPTIONS.filter((o) => o.group === "scene");
   const pureOptions = PRESET_OPTIONS.filter((o) => o.group === "pure");
+  const sceneGalleryItems = useMemo(
+    () => buildSceneGalleryItems(preset, currentBackground),
+    [preset, currentBackground]
+  );
 
   const dropdown = (
     <div ref={containerRef} className="relative">
@@ -1006,7 +1552,7 @@ function StudioPresetToolGroup({
             场景
           </div>
           <AccordionGallery
-            items={SCENE_GALLERY_ITEMS}
+            items={sceneGalleryItems}
             activeIndex={sceneOptions.findIndex((o) => o.value === preset)}
             trigger="hover"
             height={140}
@@ -1014,6 +1560,8 @@ function StudioPresetToolGroup({
             gap={6}
             radius={10}
             tilt={5}
+            // 选中任一场景主题时，其余两张预览图保持原亮度，不压暗
+            dimInactive={false}
             onSelect={(_i, item) => {
               onPreset(item.value as StudioPreset);
               setOpen(false);
@@ -1182,5 +1730,190 @@ function SaveIndicator({ state }: { state: SaveState }) {
       <CheckCircle className="size-3.5 text-muted-foreground" weight="fill" />
       已保存
     </span>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   沉浸式写作左栏（替代目录面板）：字数 / 保存状态 / 排版设置 / 退出沉浸
+   ──────────────────────────────────────────────────────────────────────── */
+
+function ImmersiveSidebar({
+  wordCount,
+  saveState,
+  prefs,
+  onChange,
+  onReset,
+}: {
+  wordCount: number;
+  saveState: SaveState;
+  prefs: ImmersivePrefs;
+  onChange: (patch: Partial<ImmersivePrefs>) => void;
+  onReset: () => void;
+}) {
+  return (
+    <div className="flex h-full w-full flex-col border-r border-foreground/8">
+      {/* 顶栏 */}
+      <div className="flex items-center justify-between border-b border-foreground/8 px-3 py-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+          <Feather className="size-3.5" />
+          写作设置
+        </div>
+        <SaveIndicator state={saveState} />
+      </div>
+
+      {/* 字数 / 基本状态 */}
+      <div className="border-b border-foreground/8 px-3 py-2.5">
+        <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/50">
+          字数
+        </div>
+        <div className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
+          {wordCount.toLocaleString()}
+        </div>
+      </div>
+
+      {/* 排版设置 */}
+      <div className="flex-1 overflow-y-auto px-3 py-3">
+        <ImmersiveTypographyPanel
+          prefs={prefs}
+          onChange={onChange}
+          onReset={onReset}
+          inline
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   沉浸模式排版面板：字体 / 字号 / 行高 / 栏宽 / 打字机
+   挂在右下状态条上方，所有改动即时生效（CSS 变量驱动，不重建编辑器）
+   ──────────────────────────────────────────────────────────────────────── */
+
+function ImmersiveTypographyPanel({
+  prefs,
+  onChange,
+  onReset,
+  inline = false,
+}: {
+  prefs: ImmersivePrefs;
+  onChange: (patch: Partial<ImmersivePrefs>) => void;
+  onReset: () => void;
+  /** inline = 嵌在左栏里，非浮层 */
+  inline?: boolean;
+}) {
+  return (
+    <div
+      className={
+        inline
+          ? "flex flex-col gap-2"
+          : "absolute bottom-full right-0 z-30 mb-2 w-64 rounded-xl border border-foreground/12 bg-background/95 p-3 shadow-2xl backdrop-blur-xl"
+      }
+    >
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
+          {inline ? "排版" : "排版"}
+        </span>
+        <button
+          type="button"
+          onClick={onReset}
+          className="text-[10px] text-muted-foreground/70 transition-colors hover:text-foreground"
+        >
+          恢复默认
+        </button>
+      </div>
+
+      {/* 字体 */}
+      <div className="mb-2.5 grid grid-cols-2 gap-1.5">
+        {(
+          [
+            { value: "serif", label: "书卷" },
+            { value: "sans", label: "无衬线" },
+          ] as const
+        ).map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange({ font: option.value })}
+            className={`rounded-lg px-2 py-1.5 text-[11px] transition-colors ${
+              prefs.font === option.value
+                ? "bg-primary text-primary-foreground"
+                : "text-foreground hover:bg-foreground/[0.06]"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      <PrefRange
+        label="字号"
+        value={prefs.fontSize}
+        suffix="px"
+        {...IMMERSIVE_LIMITS.fontSize}
+        onChange={(n) => onChange({ fontSize: n })}
+      />
+      <PrefRange
+        label="行高"
+        value={prefs.lineHeight}
+        {...IMMERSIVE_LIMITS.lineHeight}
+        onChange={(n) => onChange({ lineHeight: n })}
+      />
+      <PrefRange
+        label="栏宽"
+        value={prefs.measure}
+        suffix="rem"
+        {...IMMERSIVE_LIMITS.measure}
+        onChange={(n) => onChange({ measure: n })}
+      />
+
+      <label className="mt-1 flex cursor-pointer items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        打字机滚动
+        <input
+          type="checkbox"
+          checked={prefs.typewriter}
+          onChange={(e) => onChange({ typewriter: e.target.checked })}
+          className="size-3.5 accent-[var(--studio-link,#7dd3fc)]"
+        />
+      </label>
+    </div>
+  );
+}
+
+function PrefRange({
+  label,
+  value,
+  min,
+  max,
+  step,
+  suffix = "",
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  suffix?: string;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <label className="mb-2 flex flex-col gap-1 text-[11px] text-muted-foreground">
+      <span className="flex items-center justify-between">
+        {label}
+        <span className="tabular-nums text-foreground/70">
+          {value}
+          {suffix}
+        </span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-1 w-full cursor-pointer appearance-none rounded-full bg-foreground/15 accent-[var(--studio-link,#7dd3fc)]"
+      />
+    </label>
   );
 }

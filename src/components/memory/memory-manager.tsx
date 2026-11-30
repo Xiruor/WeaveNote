@@ -170,7 +170,7 @@ export function MemoryManager({
         <div>
           <h1 className="text-xl font-semibold">记忆</h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            AI 记住的关于你的目标、偏好与习惯。每条都可追溯来源，也可以随时修改或删除。
+            织宝记住的关于你的想法、偏好与习惯。每条都可追溯来源，也可以随时修改或删除。
           </p>
         </div>
         <Badge variant="secondary">{memories.length} 条</Badge>
@@ -224,7 +224,7 @@ export function MemoryManager({
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {memories.length === 0
-                  ? "在对话里说「记住我喜欢用中文写标题」，AI 就会记下来。"
+                  ? "在对话里说「记住我喜欢用中文写标题」，织宝就会记下来。"
                   : "换个关键词或类型再试试。"}
               </p>
             </div>

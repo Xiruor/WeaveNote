@@ -400,6 +400,7 @@ export const ModelName = {
   NoteChunk: 'NoteChunk',
   NoteProposal: 'NoteProposal',
   NoteVersion: 'NoteVersion',
+  NoteShare: 'NoteShare',
   Notification: 'Notification',
   TokenUsage: 'TokenUsage',
   Announcement: 'Announcement'
@@ -418,7 +419,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "session" | "account" | "avatarChange" | "conversation" | "conversationMessage" | "agentState" | "userMemory" | "memory" | "memoryEvent" | "memoryCandidate" | "folder" | "note" | "noteChunk" | "noteProposal" | "noteVersion" | "notification" | "tokenUsage" | "announcement"
+    modelProps: "user" | "session" | "account" | "avatarChange" | "conversation" | "conversationMessage" | "agentState" | "userMemory" | "memory" | "memoryEvent" | "memoryCandidate" | "folder" | "note" | "noteChunk" | "noteProposal" | "noteVersion" | "noteShare" | "notification" | "tokenUsage" | "announcement"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1606,6 +1607,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    NoteShare: {
+      payload: Prisma.$NoteSharePayload<ExtArgs>
+      fields: Prisma.NoteShareFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.NoteShareFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.NoteShareFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>
+        }
+        findFirst: {
+          args: Prisma.NoteShareFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.NoteShareFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>
+        }
+        findMany: {
+          args: Prisma.NoteShareFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>[]
+        }
+        create: {
+          args: Prisma.NoteShareCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>
+        }
+        createMany: {
+          args: Prisma.NoteShareCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.NoteShareCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>[]
+        }
+        delete: {
+          args: Prisma.NoteShareDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>
+        }
+        update: {
+          args: Prisma.NoteShareUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>
+        }
+        deleteMany: {
+          args: Prisma.NoteShareDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.NoteShareUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.NoteShareUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>[]
+        }
+        upsert: {
+          args: Prisma.NoteShareUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoteSharePayload>
+        }
+        aggregate: {
+          args: Prisma.NoteShareAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateNoteShare>
+        }
+        groupBy: {
+          args: Prisma.NoteShareGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.NoteShareGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.NoteShareCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.NoteShareCountAggregateOutputType> | number
+        }
+      }
+    }
     Notification: {
       payload: Prisma.$NotificationPayload<ExtArgs>
       fields: Prisma.NotificationFieldRefs
@@ -2114,6 +2189,18 @@ export const NoteVersionScalarFieldEnum = {
 export type NoteVersionScalarFieldEnum = (typeof NoteVersionScalarFieldEnum)[keyof typeof NoteVersionScalarFieldEnum]
 
 
+export const NoteShareScalarFieldEnum = {
+  id: 'id',
+  noteId: 'noteId',
+  userId: 'userId',
+  token: 'token',
+  mode: 'mode',
+  createdAt: 'createdAt'
+} as const
+
+export type NoteShareScalarFieldEnum = (typeof NoteShareScalarFieldEnum)[keyof typeof NoteShareScalarFieldEnum]
+
+
 export const NotificationScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -2412,6 +2499,7 @@ export type GlobalOmitConfig = {
   noteChunk?: Prisma.NoteChunkOmit
   noteProposal?: Prisma.NoteProposalOmit
   noteVersion?: Prisma.NoteVersionOmit
+  noteShare?: Prisma.NoteShareOmit
   notification?: Prisma.NotificationOmit
   tokenUsage?: Prisma.TokenUsageOmit
   announcement?: Prisma.AnnouncementOmit

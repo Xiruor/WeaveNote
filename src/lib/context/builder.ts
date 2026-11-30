@@ -116,11 +116,33 @@ function buildConversationHint(
       .slice(-6)
       .map(
         (row) =>
-          `${row.role === "user" ? "用户" : "雨宝"}: ${row.content.slice(0, 200)}`
+          `${row.role === "user" ? "用户" : "织宝"}: ${row.content.slice(0, 200)}`
       ),
     `用户: ${currentUserText.slice(0, 200)}`,
   ];
   return lines.join("\n");
+}
+
+/**
+ * 写作模式（沉浸式编辑器）：正文按纯文字呈现，AI 改/建笔记时不能加 Markdown 符号。
+ * 只约束笔记正文（proposeNoteEdit / createNote），对话回复排版规则不变。
+ */
+function buildPlainTextPrompt(plainText?: boolean): string {
+  if (!plainText) return "";
+  return [
+    "## 写作模式（纯文字正文）",
+    "当前笔记处于「写作模式」：正文是给人读的纯文字，不是 Markdown，也不是聊天回复。",
+    "修改或新建笔记正文（proposeNoteEdit / createNote）时**不要沿用「输出排版」里的列表与空行规则**，按下面标准写：",
+    "- 只用纯文本：不写 #/## 标题、**加粗**、- 或 * 列表、代码围栏、表格、> 引用",
+    "- 成句：每个意思写成完整句子，句末必须有标点符号（如。！？……），句中正常使用逗号、顿号；禁止出现没有标点的裸短语行",
+    "- 分段：按自然段组织，一个自然段讲一个完整意思，通常 2~5 句、40~200 字；禁止一句一行（除非这句话确实能作为一个单独自然段）、禁止每句话都换行",
+    "- 段距：段落之间用一个换行分隔，不要留空行（写作模式按「一行一段」存储）",
+    "- 分条：只有真正并列的条目（清单、步骤、并列要点）才逐条成行，用「1、」「2、」开头，每条写成完整句子并以句号收尾",
+    "- 小标题：单独占一行、只写文字、不加标点",
+    "反例（不要这样写）：把「能用自己的话解释核心概念」这类裸短语一行一条、句末不加标点。",
+    "正例（应该这样写）：能用自己的话解释核心概念（不照搬原文），也能举出反例或边界情况，说明理解到了可以迁移的程度。",
+    "这条规则只约束笔记正文；对话回复本身仍可按「输出排版」用 Markdown。",
+  ].join("\n");
 }
 
 function buildUserNamePrompt(userName?: string | null): string {
@@ -144,6 +166,7 @@ export async function buildConversationContext(
   input: ContextBuildInput
 ): Promise<ContextBuildResult> {
   const task = taskForSurface(input.conversation.surface);
+  const plainText = input.plainText === true;
 
   const [state, scene, memoryContext, recentRows] = await Promise.all([
     maybeCompressConversation({
@@ -155,6 +178,7 @@ export async function buildConversationContext(
       userId: input.userId,
       surface: input.conversation.surface,
       refId: input.conversation.refId,
+      plainText,
     }),
     buildMemoryContext({
       userId: input.userId,
@@ -176,6 +200,7 @@ export async function buildConversationContext(
     buildSystemPrompt(promptGroupsFor(input.conversation.surface)),
     buildUserNamePrompt(input.userName),
     scene.prompt,
+    buildPlainTextPrompt(plainText),
     memoryContext.prompt,
   ]
     .filter(Boolean)

@@ -3,6 +3,10 @@ import { after } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { indexNote } from "@/lib/notes/index-note";
+import {
+  shouldSnapshot,
+  VERSION_MAX_PER_NOTE,
+} from "@/lib/notes/versions";
 
 const NOTE_TITLE_MAX = 120;
 
@@ -48,7 +52,7 @@ export async function PATCH(
     const { id } = await context.params;
     const existing = await prisma.note.findFirst({
       where: { id, userId: user.id },
-      select: { id: true },
+      select: { id: true, title: true, content: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -98,17 +102,61 @@ export async function PATCH(
       data.pinned = body.pinned;
     }
 
-    const note = await prisma.note.update({
-      where: { id },
-      data,
-      select: {
-        id: true,
-        title: true,
-        content: true,
-        folderId: true,
-        pinned: true,
-        updatedAt: true,
-      },
+    const changed =
+      (data.title !== undefined && data.title !== existing.title) ||
+      (data.content !== undefined && data.content !== existing.content);
+
+    // 版本快照：正文 / 标题确实变化时，先把「旧内容」存一条 NoteVersion 再更新。
+    // 节流避免 1.2s 自动保存刷出大量版本；每篇最多保留 VERSION_MAX_PER_NOTE 条。
+    const note = await prisma.$transaction(async (tx) => {
+      if (changed) {
+        const lastVersion = await tx.noteVersion.findFirst({
+          where: { noteId: id },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
+        });
+        if (
+          shouldSnapshot({
+            changed,
+            hasVersion: Boolean(lastVersion),
+            lastCreatedAt: lastVersion?.createdAt ?? null,
+            now: new Date(),
+          })
+        ) {
+          await tx.noteVersion.create({
+            data: {
+              noteId: id,
+              userId: user.id,
+              title: existing.title,
+              content: existing.content,
+            },
+          });
+          const excess = await tx.noteVersion.findMany({
+            where: { noteId: id },
+            orderBy: { createdAt: "desc" },
+            skip: VERSION_MAX_PER_NOTE,
+            select: { id: true },
+          });
+          if (excess.length > 0) {
+            await tx.noteVersion.deleteMany({
+              where: { id: { in: excess.map((version) => version.id) } },
+            });
+          }
+        }
+      }
+
+      return tx.note.update({
+        where: { id },
+        data,
+        select: {
+          id: true,
+          title: true,
+          content: true,
+          folderId: true,
+          pinned: true,
+          updatedAt: true,
+        },
+      });
     });
 
     // 响应先回给编辑器，索引在后台跑（失败静默，indexHash 保持旧值）

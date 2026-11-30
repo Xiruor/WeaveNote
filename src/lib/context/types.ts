@@ -44,6 +44,8 @@ export interface ContextBuildInput {
   /** 本轮用户消息纯文本 */
   currentUserText: string;
   userName?: string | null;
+  /** 写作模式：要求 AI 把笔记正文写成纯文本（不加 Markdown 符号） */
+  plainText?: boolean;
 }
 
 export interface ContextBuildResult {

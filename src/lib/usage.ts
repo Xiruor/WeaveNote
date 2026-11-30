@@ -7,10 +7,10 @@ import { startOfDay } from "date-fns";
 // 交互式面（workspace / note）超限抛 UsageLimitError，后端返回友好提示。
 // ============================================================
 
-/** 余额不足或每日精力用完时的统一回复文案 */
-export const ENERGY_DOWN_MESSAGE = "没精力了，宕机了";
+/** 余额不足或每日额度用完时的统一回复文案 */
+export const ENERGY_DOWN_MESSAGE = "今天先写到这儿吧，我有点累了，明天再陪你继续。";
 
-/** 交互式面超限（每日精力用完）时抛出的错误，路由据此流式返回友好文本 */
+/** 交互式面超限（每日额度用完）时抛出的错误，路由据此流式返回友好文本 */
 export class UsageLimitError extends Error {
   constructor(message = ENERGY_DOWN_MESSAGE) {
     super(message);

@@ -137,6 +137,18 @@
   font-weight: 600;
 }
 
+/* 分享页 Markdown 模式：固定使用工作室暗色主题，不跟随场景色 */
+.share-markdown-dark {
+  --foreground: #e6e6e6;
+  --text-title: #ffffff;
+  --theme-primary: #7dd3fc;
+  --theme-secondary-foreground: #c9d1d9;
+  --surface-card-border: rgba(255, 255, 255, 0.14);
+  --surface-input-bg: rgba(255, 255, 255, 0.08);
+  --surface-darkglass-bg: #0f1724;
+  --surface-metric-bg: rgba(255, 255, 255, 0.06);
+}
+
 /* ── 编辑面板空状态：正文为空时提示从哪里开始输入 ── */
 .studio-edit-textarea::placeholder {
   color: color-mix(in srgb, var(--studio-text-muted, #9aa4b2) 75%, transparent);
@@ -186,4 +198,10 @@
 /* 阅读面板文本选中：跟随文档工作室预设主题色，与 Ctrl+F 高亮一致 */
 .studio-read ::selection {
   background: color-mix(in srgb, var(--studio-link, var(--theme-primary)) 28%, transparent);
+}
+
+/* 专注模式只读：文字上保持箭头光标，不出现 I 型 */
+.studio-focus-readonly textarea,
+.studio-focus-readonly .ProseMirror {
+  cursor: default;
 }

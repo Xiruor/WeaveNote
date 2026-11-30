@@ -489,7 +489,7 @@ export function RainforestExplorer({ initialPlanner = false }: { initialPlanner?
                   </TooltipTrigger>
                   <TooltipContent>返回</TooltipContent>
                 </Tooltip>
-                <div><p className="text-sm font-semibold">织念对话</p><p className="text-[11px] text-white/40">提问、整理与深入理解</p></div>
+                <div><p className="text-sm font-semibold">织宝</p><p className="text-[11px] text-white/40">读得懂你的笔记，也记得你</p></div>
               </div>
             </header>
             <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto thin-scrollbar px-4 py-5 sm:px-7 [overflow-anchor:none]">
@@ -498,8 +498,8 @@ export function RainforestExplorer({ initialPlanner = false }: { initialPlanner?
               ) : messages.length === 0 ? (
                 <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
                   <Zhibao scale={0.13} />
-                  <h2 className="mt-5 text-xl font-semibold">今天想探索什么？</h2>
-                  <p className="mt-2 max-w-md text-sm leading-6 text-white/48">我可以和你讨论笔记里的内容，也会记得我们聊过的东西。</p>
+                  <h2 className="mt-5 text-xl font-semibold">今天想写点什么？</h2>
+                  <p className="mt-2 max-w-md text-sm leading-6 text-white/48">我可以读你的笔记、陪你整理想法，也会记得我们聊过的事。</p>
                   <div className="mt-6 grid w-full gap-2 sm:grid-cols-3">
                     {quickPrompts.map((item) => <button key={item.label} onClick={() => applyPrompt(item.prompt)} className="rounded-md border border-white/10 bg-white/4 px-3 py-3 text-xs text-white/66 transition hover:border-primary/35 hover:bg-primary/7 hover:text-white">{item.label}</button>)}
                   </div>
@@ -510,7 +510,7 @@ export function RainforestExplorer({ initialPlanner = false }: { initialPlanner?
             </div>
             <div className="border-t border-white/10 bg-black/10 p-3 sm:p-4">
               <div className="mx-auto max-w-3xl rounded-lg border border-white/12 bg-white/6 p-2 focus-within:border-primary/42">
-                <Textarea ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="问一个问题，或说说你卡在哪里…" className="min-h-16 max-h-40 resize-none overflow-y-auto border-0 bg-transparent px-2 shadow-none focus-visible:ring-0" />
+                <Textarea ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="问问笔记，或写下此刻的想法…" className="min-h-16 max-h-40 resize-none overflow-y-auto border-0 bg-transparent px-2 shadow-none focus-visible:ring-0" />
                 <div className="flex items-center justify-end gap-1 pt-1">
                   <Tooltip>
                     <TooltipTrigger render={

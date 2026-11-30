@@ -92,6 +92,8 @@ export async function POST(request: NextRequest) {
     const deepThink = body.deepThink as boolean | undefined;
     const requestedSurface = typeof body.surface === "string" ? body.surface : null;
     const refId = typeof body.refId === "string" && body.refId ? body.refId : null;
+    // 写作模式（沉浸式编辑器）：AI 改/建笔记正文时输出纯文本，不加 Markdown 符号。
+    const plainText = body.plainText === true;
 
     if (!rawMessages || !Array.isArray(rawMessages) || rawMessages.length === 0) {
       return NextResponse.json(
@@ -188,6 +190,7 @@ export async function POST(request: NextRequest) {
       currentUserMessageId: savedUser.id,
       currentUserText: lastUserText,
       userName: user.name,
+      plainText,
     });
 
     const modelMessages = context.messages;
@@ -225,6 +228,7 @@ export async function POST(request: NextRequest) {
           ...createNoteTools(user.id, {
             noteId: surface === "note" ? activeConversation.refId : null,
             conversationId: activeConversationId,
+            plainText,
           }),
         },
         surface
@@ -271,7 +275,7 @@ export async function POST(request: NextRequest) {
         //    "The text that was generated in the final step"），
         //    而 toTextStream 推给前端的是**所有步**的文本增量。
         //    只存最后一步会造成 UI 与 DB 不一致：模型在中间步说的话
-        //    （如"我先查一下你的学习记录"）前端看得到、刷新后却没了。
+        //    （如"我先查一下你的笔记记录"）前端看得到、刷新后却没了。
         //    多步 Tool Calling 时必现。这里显式拼接所有步，与前端
         //    rainforest-explorer 的 accumulated 严格对齐。
         const finalText = steps?.length
@@ -457,7 +461,7 @@ async function saveAssistantMessage({
   }
 }
 
-/** 雨宝没精力时的友好提示，按协议包装 */
+/** 织宝额度用完时的友好提示，按协议包装 */
 function limitStreamResponse(message: string, protocol: ChatProtocol) {
   if (protocol === "text") {
     const stream = new ReadableStream<string>({

@@ -1,14 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type ElementRef } from "react";
+import { useEffect, useMemo, useRef, useState, type ElementRef } from "react";
 import { ArrowsInSimple, ArrowsOutSimple, PaperPlaneTilt, Plus, Quotes, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { DefaultChatTransport } from "ai";
+import { useChat } from "@ai-sdk/react";
 import { MessageBubble } from "@/components/ai/message-bubble";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Zhibao } from "@/components/ui/zhibao";
 import { readableAIError } from "@/lib/ai-error";
+import {
+  isViewParts,
+  partsText,
+  toViewParts,
+  type ChatUIMessage,
+} from "@/lib/ai/parts";
 import type { ChatMessage } from "@/types";
 
 // ============================================================
@@ -16,7 +24,10 @@ import type { ChatMessage } from "@/types";
 // · 对话归属记在服务端 conversation.surface="note" + refId=noteId，
 //   发送时带 surface/refId，正文由服务端 Context Builder 注入
 //   （scene.ts），浏览器不再携带文档内容
-// · 流结束后通过 onStreamEnd 通知外层拉取最新文档并应用（可撤销）
+// · 走 UI Message 协议：工具调用（检索 / 读取 / 生成修改提案）会实时
+//   以步骤形式出现在气泡里，用户能看到 AI 正在做什么
+// · proposeNoteEdit 成功的瞬间就通知外层拉取 pending 提案，diff 不必等
+//   整轮回答结束才出现
 // ============================================================
 
 /**
@@ -30,8 +41,61 @@ const NOTE_QUICK_PROMPTS = [
   "根据这篇笔记出几道自测题",
 ];
 
-function quickPromptsFor(_kind?: string): string[] {
+function quickPromptsFor(): string[] {
   return NOTE_QUICK_PROMPTS;
+}
+
+/**
+ * 模型「声称已经改好」的措辞。真生成了提案时工具步骤一定在 parts 里；
+ * 没有步骤却出现这些字眼，就是模型在编（用户会找不到 diff），提示重试。
+ *
+ * 除了「已生成提案」，还要覆盖口语化的说法：「已生成了扩写建议」「请在正文区
+ * 查看」「主要改动：…」——模型只写一段改动说明、完全没调工具时，就是这套话术。
+ */
+const PROPOSAL_CLAIM_RE =
+  /(?:已|己)(?:经)?(?:为你|帮你)?(?:生成|创建|准备好|完成|补充|增加|添加|更新|修改|改写|整理|润色|扩充|扩写|调整|删除)(?:了)?[^。\n]{0,16}(?:建议|提案|正文|笔记|内容|段落|结构|版本|清单)|(?:请在|可在|去)正文区(?:查看|确认|应用)|(?:主要改动|改动如下|修改如下|改动清单)[：:]/;
+
+/**
+ * 改完笔记后的固定回复。模型有时会把「已生成修改建议」说两遍，或者附上一长串
+ * 「主要改动」清单；这里以工具结果为准做一次收敛：只要这轮真的生成了提案，
+ * 展示的正文就只保留这一句。
+ */
+const FIXED_EDIT_REPLY = "已生成修改建议，请在正文区确认。";
+
+function normalizeEditReply(message: ChatMessage): ChatMessage {
+  if (message.role !== "assistant" || !message.parts?.length) return message;
+  const proposed = message.parts.some(
+    (part) =>
+      part.type === "tool" &&
+      part.toolName === "proposeNoteEdit" &&
+      part.state === "output-available"
+  );
+  if (!proposed) return message;
+  return {
+    ...message,
+    content: FIXED_EDIT_REPLY,
+    parts: [
+      ...message.parts.filter((part) => part.type === "tool"),
+      { type: "text", text: FIXED_EDIT_REPLY },
+    ],
+  };
+}
+
+/** /api/conversations/[id] 返回的一条消息（Prisma 行原样） */
+interface MessageDTO {
+  id: string;
+  role: string;
+  content: string;
+  parts?: unknown;
+  createdAt: string;
+}
+
+/** 随每次请求递给 transport 的额外字段 */
+interface ChatRequestBody {
+  conversationId?: string;
+  surface?: string;
+  refId?: string;
+  plainText?: boolean;
 }
 
 /**
@@ -48,8 +112,8 @@ export interface AiChatThread {
 interface AiChatPanelProps {
   /** 额外上下文（如 { kind: "note", refId }） */
   context?: Record<string, string>;
-  /** AI 流结束后触发（外层拉取最新文档应用到编辑器） */
-  onStreamEnd?: () => void;
+  /** AI 流结束后触发（外层拉取最新文档 / pending 提案） */
+  onStreamEnd?: (info?: { claimedProposalWithoutTool?: boolean }) => void;
   /** 当前引用的选中文字（显示为引用条，发送时拼入消息） */
   quote?: string | null;
   /** 清除引用 */
@@ -73,6 +137,11 @@ interface AiChatPanelProps {
   autoFocus?: boolean;
   /** autoFocus 时预填的引导语（提示用户直接在 AI 框里描述目标） */
   starterPrompt?: string;
+  /**
+   * 写作模式（沉浸式）：让 AI 修改/新建笔记正文时输出纯文本，
+   * 不加 Markdown 语法符号。对话回复不受影响。
+   */
+  plainText?: boolean;
 }
 
 export function AiChatPanel({
@@ -85,20 +154,20 @@ export function AiChatPanel({
   onToggleAiExpanded,
   studioRoot: studioRootProp,
   starterPrompt,
+  plainText = false,
 }: AiChatPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState(starterPrompt ?? "");
-  const [loading, setLoading] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const conversationIdRef = useRef<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const panelRef = useRef<ElementRef<"aside">>(null);
   const [studioRootFromDom, setStudioRootFromDom] = useState<HTMLElement | null>(null);
   const dialogContainer = studioRootProp ?? studioRootFromDom;
+  /** 已通知过外层的提案工具调用，避免同一次工具结果触发多次拉取 */
+  const notifiedProposalsRef = useRef<Set<string>>(new Set());
 
   // 自动向上查找 studio-root 容器（优先用传入的 studioRoot）
   useEffect(() => {
@@ -112,21 +181,111 @@ export function AiChatPanel({
     onStreamEndRef.current = onStreamEnd;
   });
 
-  // 挂载时从服务端取回「这篇文档/计划」的对话（取最近一条）。
-  // 归属关系存在 conversation.surface + refId 上，浏览器不再保存任何会话状态。
-  //
-  // threadKey 把 surface + refId 压成一个字符串，既方便做依赖，也方便判断
-  // 「这一条载入过没有」——载入中状态由它和 loadedThreadKey 推导，
-  // 不在 effect 里同步 setState（那会多一轮级联渲染）。
   const threadSurface = thread?.surface;
   const threadRefId = thread?.refId;
   const threadKey = threadSurface && threadRefId ? `${threadSurface}:${threadRefId}` : null;
+
+  const [transport] = useState(
+    () =>
+      new DefaultChatTransport<ChatUIMessage>({
+        api: "/api/ai",
+        // 自定义 fetch 是唯一能拿到 X-Conversation-Id 的地方（transport 只交出 body）
+        fetch: async (request, init) => {
+          const response = await fetch(request, init);
+          const id = response.headers.get("X-Conversation-Id");
+          if (id) setConversationId(id);
+          return response;
+        },
+        // 每请求的归属 / 模式在 sendMessage 的 options.body 里递进来；
+        // transport 只创建一次，不能在这里读会变化的组件 state。
+        prepareSendMessagesRequest: ({ messages, body }) => {
+          const extra = (body ?? {}) as ChatRequestBody;
+          const current = messages.at(-1);
+          return {
+            body: {
+              protocol: "ui",
+              conversationId: extra.conversationId,
+              surface: extra.surface ?? "note",
+              refId: extra.refId,
+              plainText: extra.plainText,
+              // 只发当前这一条；历史由服务端从 DB 加载
+              messages:
+                current?.role === "user"
+                  ? [
+                      {
+                        id: current.id,
+                        role: "user",
+                        parts: [{ type: "text", text: partsText(current.parts) }],
+                      },
+                    ]
+                  : [],
+            },
+          };
+        },
+      })
+  );
+
+  const {
+    messages: liveMessages,
+    sendMessage,
+    setMessages: setLiveMessages,
+    stop,
+    status,
+  } = useChat<ChatUIMessage>({
+    transport,
+    onError: (error) => {
+      toast.error(readableAIError(error));
+    },
+    onFinish: ({ message, isAbort, isError }) => {
+      // 中断 / 出错时不做「声称生成」的判定，但仍通知外层收尾
+      let claimedProposalWithoutTool = false;
+      if (!isAbort && !isError) {
+        const parts = toViewParts(message.parts);
+        const claimed = PROPOSAL_CLAIM_RE.test(partsText(message.parts));
+        const succeeded = parts.some(
+          (part) =>
+            part.type === "tool" &&
+            part.toolName === "proposeNoteEdit" &&
+            part.state === "output-available"
+        );
+        claimedProposalWithoutTool = claimed && !succeeded;
+      }
+      // 交给宿主判定：宿主拉一次 pending 提案，确实一条都没有才提示重试
+      onStreamEndRef.current?.({ claimedProposalWithoutTool });
+    },
+  });
+
+  // 提案工具一成功就通知外层（宿主据此立刻拉 pending 提案渲染 diff），
+  // 不必等整轮回答把「已生成修改建议」那段话讲完。
+  useEffect(() => {
+    for (const message of liveMessages) {
+      if (message.role !== "assistant") continue;
+      for (const part of toViewParts(message.parts)) {
+        if (
+          part.type === "tool" &&
+          part.toolName === "proposeNoteEdit" &&
+          part.state === "output-available" &&
+          part.toolCallId &&
+          !notifiedProposalsRef.current.has(part.toolCallId)
+        ) {
+          notifiedProposalsRef.current.add(part.toolCallId);
+          onStreamEndRef.current?.();
+        }
+      }
+    }
+  }, [liveMessages]);
+
+  // 挂载时从服务端取回「这篇文档/计划」的对话（取最近一条）。
+  // 归属关系存在 conversation.surface + refId 上，浏览器不再保存任何会话状态。
+  const [history, setHistory] = useState<ChatMessage[]>([]);
   const [loadedThreadKey, setLoadedThreadKey] = useState<string | null>(null);
   const historyLoading = threadKey !== null && loadedThreadKey !== threadKey;
 
   useEffect(() => {
     if (!threadKey || !threadSurface || !threadRefId) return;
     let cancelled = false;
+    setHistory([]);
+    setLiveMessages([]);
 
     const query = `surface=${threadSurface}&refId=${encodeURIComponent(threadRefId)}`;
     fetch(`/api/conversations?${query}`)
@@ -136,17 +295,16 @@ export function AiChatPanel({
         if (!latest) return;
         const res = await fetch(`/api/conversations/${latest.id}`);
         if (!res.ok) throw new Error("会话不存在");
-        const detail = (await res.json()) as {
-          messages?: { id: string; role: "user" | "assistant"; content: string; createdAt: string }[];
-        };
+        const detail = (await res.json()) as { messages?: MessageDTO[] };
         if (cancelled) return;
-        conversationIdRef.current = latest.id;
-        setMessages(
-          (detail.messages ?? []).map((m) => ({
-            id: m.id,
-            role: m.role,
-            content: m.content,
-            createdAt: new Date(m.createdAt),
+        setConversationId(latest.id);
+        setHistory(
+          (detail.messages ?? []).map((message) => ({
+            id: message.id,
+            role: message.role === "user" ? "user" : "assistant",
+            content: message.content,
+            parts: isViewParts(message.parts) ? message.parts : undefined,
+            createdAt: new Date(message.createdAt),
           }))
         );
       })
@@ -160,7 +318,30 @@ export function AiChatPanel({
     return () => {
       cancelled = true;
     };
-  }, [threadKey, threadSurface, threadRefId]);
+  }, [threadKey, threadSurface, threadRefId, setLiveMessages]);
+
+  // 直播消息 + 历史消息合并渲染。历史用落库的 ViewPart，直播用 SDK 的 parts，
+  // 在这里统一成 ChatMessage，MessageBubble 只认一种形状。
+  const messages = useMemo<ChatMessage[]>(() => {
+    const out: ChatMessage[] = history.map(normalizeEditReply);
+    for (const message of liveMessages) {
+      // 助手消息服务端不下发时间戳（每个 chunk 都带元数据会让流量翻倍），
+      // 就近沿用上一条的时间，保证渲染是纯函数。
+      const iso = message.metadata?.createdAt;
+      out.push(
+        normalizeEditReply({
+          id: message.id,
+          role: message.role === "user" ? "user" : "assistant",
+          content: partsText(message.parts),
+          parts: toViewParts(message.parts),
+          createdAt: iso ? new Date(iso) : (out.at(-1)?.createdAt ?? new Date(0)),
+        })
+      );
+    }
+    return out;
+  }, [history, liveMessages]);
+
+  const loading = status === "submitted" || status === "streaming";
 
   // 进入文档工作室即聚焦输入框；「新建计划」引导语在 useState 初始化时预填
   useEffect(() => {
@@ -184,98 +365,42 @@ export function AiChatPanel({
     if (nearBottomRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  async function send() {
+  function send() {
     const content = input.trim();
     if (!content || loading) return;
     const finalContent = quote ? `关于笔记中选中的这段话：\n\n> ${quote}\n\n${content}` : content;
     setInput("");
     if (quote) onClearQuote?.();
-    setLoading(true);
     requestAnimationFrame(() => inputRef.current?.focus());
 
-    const userMessage: ChatMessage = {
-      id: `user-${Date.now()}`,
-      role: "user",
-      content: finalContent,
-      createdAt: new Date(),
-    };
-    const assistantId = `assistant-${Date.now()}`;
-    const placeholder: ChatMessage = {
-      id: assistantId,
-      role: "assistant",
-      content: "",
-      createdAt: new Date(),
-    };
-    const next = [...messages, userMessage];
-    setMessages([...next, placeholder]);
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    try {
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          // 只发当前用户消息；历史、摘要、状态栏由服务端 Context Builder 组装，
-          // 笔记正文由 scene.ts 按 surface + refId 在服务端注入
-          messages: [{ role: "user", content: userMessage.content }],
-          conversationId: conversationIdRef.current ?? undefined,
+    void sendMessage(
+      {
+        text: finalContent,
+        metadata: { createdAt: new Date().toISOString() },
+      },
+      {
+        body: {
+          conversationId: conversationId ?? undefined,
           surface: threadSurface ?? "note",
-          refId: threadRefId ?? undefined,
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.error ?? "AI 请求失败");
+          refId: threadRefId,
+          plainText,
+        } satisfies ChatRequestBody,
       }
-      // 记住会话 id：同一面板内的多轮消息归入同一会话（保存到对话历史）。
-      // 归属（哪篇文档/计划）由服务端在建对话时记在 surface + refId 上，这里只留内存值。
-      const newConversationId = res.headers.get("X-Conversation-Id");
-      if (newConversationId) {
-        conversationIdRef.current = newConversationId;
-      }
-      const reader = res.body?.getReader();
-      if (!reader) throw new Error("浏览器不支持流式读取");
-      const decoder = new TextDecoder();
-      let accumulated = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        accumulated += decoder.decode(value, { stream: true });
-        setMessages((current) =>
-          current.map((m) =>
-            m.id === assistantId ? { ...m, content: accumulated } : m
-          )
-        );
-      }
-      // AI 可能已通过工具修改了文档 → 通知外层拉取最新内容
-      onStreamEndRef.current?.();
-    } catch (error) {
-      setMessages((current) => current.filter((m) => m.id !== assistantId));
-      if ((error as Error).name !== "AbortError") {
-        toast.error(readableAIError(error));
-      }
-    } finally {
-      abortRef.current = null;
-      setLoading(false);
-    }
+    );
   }
 
-  function stop() {
-    abortRef.current?.abort();
-    setLoading(false);
+  function stopStreaming() {
+    stop();
   }
 
   // 新对话：清空当前会话，下次发送时服务端会为这篇文档/计划新建一条
   // （旧对话仍挂在同一 refId 下，不再像以前那样成为够不着的孤儿）
   function newChat() {
-    abortRef.current?.abort();
-    setLoading(false);
-    setMessages([]);
+    stop();
+    setHistory([]);
+    setLiveMessages([]);
     setInput("");
-    conversationIdRef.current = null;
+    setConversationId(null);
     requestAnimationFrame(() => inputRef.current?.focus());
   }
 
@@ -297,7 +422,7 @@ export function AiChatPanel({
     <aside ref={panelRef} className="flex min-h-0 min-w-0 flex-1 flex-col border-l border-white/[0.08]">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-white/[0.08] px-4">
         <Sparkle className="size-4 text-primary" weight="fill" />
-        <span className="text-[13px] font-semibold">AI 对话</span>
+        <span className="text-[13px] font-semibold">织宝</span>
         <span className="text-[10px] text-muted-foreground">
           {context ? "基于当前笔记" : "通用对话"}
         </span>
@@ -346,16 +471,16 @@ export function AiChatPanel({
           <div className="flex h-full flex-col items-center justify-center text-center">
             <Zhibao scale={0.13} />
             <p className="mt-4 text-[13px] font-medium text-foreground">
-              {context ? "让我帮你改这篇笔记" : "有什么想问的？"}
+              {context ? "想让我帮你改这篇笔记吗？" : "有什么想记的？"}
             </p>
             <p className="mt-1.5 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
               {context
                 ? "可以直接说“把结构理清楚”或“把这段展开”，我会直接修改笔记，改完可以 Ctrl+Z 撤销。"
-                : "我可以解答学习问题、帮你制定计划。"}
+                : "我可以读你的笔记、陪你整理想法，也会记得你。"}
             </p>
             {context && (
               <div className="mt-4 flex w-full flex-col gap-1.5">
-                {quickPromptsFor(context.kind).map((prompt) => (
+                {quickPromptsFor().map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
@@ -373,8 +498,15 @@ export function AiChatPanel({
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {messages.map((message) => (
-              <MessageBubble key={message.id} message={message} />
+            {messages.map((message, index) => (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                toolStyle="inline"
+                streaming={
+                  loading && index === messages.length - 1 && message.role === "assistant"
+                }
+              />
             ))}
             <div ref={bottomRef} />
           </div>
@@ -413,17 +545,17 @@ export function AiChatPanel({
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                void send();
+                send();
               }
             }}
             rows={1}
-            placeholder="让 AI 阅读并修改这篇笔记…"
+            placeholder="告诉织宝想怎么改这篇笔记…"
             className="no-scrollbar max-h-[90px] min-h-5 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent py-1 text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
           />
           <Tooltip>
             <TooltipTrigger render={
               <button
-                onClick={loading ? stop : () => void send()}
+                onClick={loading ? stopStreaming : send}
                 disabled={!loading && !input.trim()}
                 aria-label={loading ? "停止" : "发送"}
                 className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:opacity-40"
@@ -439,7 +571,7 @@ export function AiChatPanel({
           </Tooltip>
         </div>
         <p className="mt-1.5 text-center text-[10px] text-muted-foreground/50">
-          框选文字后点「问 AI」可引用到对话
+          框选文字后点「问织宝」可引用到对话
         </p>
       </div>
 

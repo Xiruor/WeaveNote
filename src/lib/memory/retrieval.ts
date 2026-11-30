@@ -87,9 +87,21 @@ export const TASK_CONFIG: Record<MemoryTask, TaskConfig> = {
 const TRIVIAL_QUERY =
   /^(你好|您好|hi|hello|hey|谢谢|谢了|好的|好|嗯|嗯嗯|在吗|继续|ok|okay|收到|明白了)[\s!！。.~～]*$/i;
 
+/**
+ * 笔记相关的动作词。
+ *
+ * 长度门会挡掉过短的句子（“写想法”“改笔记”只有 3 个字），
+ * 但它们明确指向笔记操作，语义检索往往能找到相关记录，所以强制放行。
+ * 只匹配短句，不影响正常长度的查询。
+ */
+const NOTE_ACTION_WORD =
+  /(写|记|笔记|记录|灵感|想法|整理|归纳|总结|润色|改写|扩写|精简|大纲|标签|搜索|查找|翻|改|新建|保存)/;
+
 export function isQueryWorthEmbedding(query: string): boolean {
   const trimmed = query.trim();
-  if (trimmed.length < 6) return false;
+  if (!trimmed) return false;
+  // 短句：含笔记动作词才检索，避免为“好”“嗯”之类的寒暄付 embedding
+  if (trimmed.length < 4) return NOTE_ACTION_WORD.test(trimmed);
   return !TRIVIAL_QUERY.test(trimmed);
 }
 

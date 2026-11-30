@@ -11,7 +11,7 @@ import { Zhibao } from "@/components/ui/zhibao";
 const loadingSteps = [
   { label: "笔记库", icon: Notebook },
   { label: "智能体", icon: Brain },
-  { label: "AI 伙伴", icon: Leaf },
+  { label: "织宝", icon: Leaf },
 ];
 
 export default function GlobalLoading() {
@@ -32,14 +32,14 @@ export default function GlobalLoading() {
           正在把你的笔记库点亮
         </h1>
         <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-white/48">
-          同步笔记与 AI 伙伴，马上回到你熟悉的节奏。
+          同步你的笔记与织宝，马上回到熟悉的节奏。
         </p>
 
         <div className="mx-auto mt-10 max-w-[420px] text-left">
           <div className="mb-3 flex items-center justify-between text-[11px] text-white/45">
             <span className="flex items-center gap-2">
               <span className="size-1.5 animate-pulse rounded-full bg-primary" />
-              正在准备你的工作台
+              正在准备你的笔记库
             </span>
             <span className="text-primary/75">加载中</span>
           </div>

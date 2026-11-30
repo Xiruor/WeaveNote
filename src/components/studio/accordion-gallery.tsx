@@ -21,6 +21,8 @@ interface AccordionGalleryProps {
   overlayColor?: string;
   textColor?: string;
   grayscale?: boolean;
+  /** 未选中的卡片是否压暗（false = 全部保持原亮度，只做展开动画） */
+  dimInactive?: boolean;
   showLabels?: boolean;
   duration?: number;
   ease?: string;
@@ -55,6 +57,7 @@ const AccordionGallery = ({
   trigger = "hover",
   showLabels = true,
   grayscale = true,
+  dimInactive = true,
   className = "",
 }: AccordionGalleryProps) => {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -72,6 +75,9 @@ const AccordionGallery = ({
   );
   const [hoverActive, setHoverActive] = useState<number | null>(null);
   const baseActive = controlledActive !== undefined ? controlledActive : internalActive;
+  // 当 activeIndex = -1（比如纯色主题，没有任何场景卡被选中）时，
+  // 所有卡片都保持原样亮度——不做 grayscale 和 dim 动画
+  const hasSelection = baseActive >= 0;
   const active = hoverActive !== null ? hoverActive : baseActive;
 
   const prefersReduced =
@@ -110,7 +116,10 @@ const AccordionGallery = ({
         if (media) {
           const drift = Math.max(-1.5, Math.min(1.5, active - i));
           const shift = drift * parallax * mediaSize * 0.06;
-          const gray = grayscale ? (isActive ? 0 : 1) : 0;
+          // 只有「已选中且允许压暗」时才降低未选中卡片的亮度
+          const faded = hasSelection && !isActive && dimInactive;
+          const gray = faded && grayscale ? 1 : 0;
+          const dim = faded ? 0.4 : 0;
           tl.to(
             media,
             {
@@ -118,7 +127,7 @@ const AccordionGallery = ({
               yPercent: -50,
               x: isActive ? 0 : shift,
               "--ag-gray": gray,
-              "--ag-dim": isActive ? 0 : 0.4,
+              "--ag-dim": dim,
               duration: dur,
               ease,
             },
@@ -141,7 +150,7 @@ const AccordionGallery = ({
 
       tlRef.current = tl;
     },
-    [active, count, expandRatio, duration, ease, tilt, parallax, grayscale, showLabels, stagger, prefersReduced]
+    [active, count, expandRatio, duration, ease, tilt, parallax, grayscale, dimInactive, showLabels, stagger, prefersReduced]
   );
 
   useEffect(() => {

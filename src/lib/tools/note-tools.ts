@@ -22,6 +22,7 @@ import { searchNotes } from "@/lib/notes/search";
 import { contentHash } from "@/lib/notes/index-note";
 import { completionsWithFallback } from "@/lib/model-pool";
 import { safeExecute } from "./utils";
+import { toPlainText } from "@/lib/studio/immersive-compat";
 
 /** 单次 readNote 返回的正文上限（与 scene.ts 的注入上限一致） */
 const READ_MAX_CHARS = 12000;
@@ -38,6 +39,8 @@ export interface NoteToolsOptions {
   noteId?: string | null;
   /** 当前对话 id：proposeNoteEdit 落库时记在提案上，便于回溯来源 */
   conversationId?: string | null;
+  /** 写作模式（沉浸式）：正文按纯文本写，schema 描述同步改为禁止 Markdown 符号 */
+  plainText?: boolean;
 }
 
 export function createNoteTools(userId: string, opts: NoteToolsOptions = {}) {
@@ -242,7 +245,14 @@ export function createNoteTools(userId: string, opts: NoteToolsOptions = {}) {
       "返回 noteId 与 /notes/<id> 链接。",
     inputSchema: z.object({
       title: z.string().min(1).max(NOTE_TITLE_MAX).describe("笔记标题"),
-      content: z.string().optional().describe("Markdown 正文，可留空"),
+      content: z
+        .string()
+        .optional()
+        .describe(
+          opts.plainText
+            ? "正文（纯文本，不要使用任何 Markdown 语法符号），可留空"
+            : "Markdown 正文，可留空"
+        ),
       folderId: z.string().optional().describe("所属文件夹 id，可省略"),
     }),
 
@@ -264,7 +274,8 @@ export function createNoteTools(userId: string, opts: NoteToolsOptions = {}) {
           data: {
             userId,
             title: title.trim(),
-            content: content ?? "",
+            // 写作模式兜底：模型偶尔仍会模仿笔记里的 Markdown，落库前统一转纯文本
+            content: content ? (opts.plainText ? toPlainText(content) : content) : "",
             folderId: validFolderId,
           },
           select: { id: true, title: true },
@@ -289,7 +300,14 @@ export function createNoteTools(userId: string, opts: NoteToolsOptions = {}) {
     inputSchema: z.object({
       noteId: z.string().optional().describe("要修改的笔记 id；省略则改当前笔记"),
       newTitle: z.string().max(NOTE_TITLE_MAX).optional().describe("新的标题（可选，不传则标题不变）"),
-      newContent: z.string().min(1).describe("修改后的完整正文（Markdown）"),
+      newContent: z
+        .string()
+        .min(1)
+        .describe(
+          opts.plainText
+            ? "修改后的完整正文（纯文本，不要使用任何 Markdown 语法符号；按自然段组织，句子要有标点，不要一句一行）"
+            : "修改后的完整正文（Markdown）"
+        ),
       reason: z.string().optional().describe("一句话说明改了什么"),
     }),
 
@@ -308,13 +326,24 @@ export function createNoteTools(userId: string, opts: NoteToolsOptions = {}) {
           return { success: false as const, error: "笔记不存在或无权访问" };
         }
 
+        // 写作模式兜底：即使模型仍吐出 Markdown，落库前也统一转成纯文本
+        const finalContent = opts.plainText ? toPlainText(newContent) : newContent;
+        // 模型有时「扩写」完原样交回来。这种提案点开是一条横幅都没有的空 diff，
+        // 用户会觉得 AI 骗人——直接判失败，让模型重新生成真正的改动。
+        if (contentHash(finalContent) === contentHash(note.content)) {
+          return {
+            success: false as const,
+            error: "新正文与当前笔记完全相同，没有可应用的改动，请重新生成",
+          };
+        }
+
         const proposal = await prisma.noteProposal.create({
           data: {
             userId,
             noteId: targetId,
             conversationId: opts.conversationId ?? null,
             newTitle: newTitle?.trim() || null,
-            newContent,
+            newContent: finalContent,
             baseHash: contentHash(note.content),
             reason: reason?.trim() || null,
             status: "pending",
@@ -330,7 +359,8 @@ export function createNoteTools(userId: string, opts: NoteToolsOptions = {}) {
           proposalId: proposal.id,
           status: "pending",
           guidance:
-            "已生成修改提案，等待用户在面板上确认（应用 / 放弃）。不要重复调用本工具，也不要声称已经修改了笔记。",
+            "提案已落库，等待用户在正文区确认（应用 / 放弃）。" +
+            "最终回复只写系统规定的那一句固定确认，不要复述本段说明，也不要罗列改动清单。",
         };
       }),
   });

@@ -58,10 +58,10 @@ export default function LoginPage() {
       <div className="mb-7">
         <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[11px] font-medium text-primary">
           <Sparkle className="size-3" weight="fill" />
-          <span>欢迎回到学习栖息地</span>
+          <span>欢迎回到织念</span>
         </div>
-        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-foreground">继续你的学习节奏</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">登录后，今天的计划和专注记录会接着上次继续。</p>
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-foreground">继续写你的笔记</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">登录后，你的笔记、对话和记忆都会接着上次继续。</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">

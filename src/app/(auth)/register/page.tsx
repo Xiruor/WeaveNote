@@ -75,8 +75,8 @@ export default function RegisterPage() {
           <Sparkle className="size-3" weight="fill" />
           <span>创建账号</span>
         </div>
-        <h1 className="text-[28px] font-semibold leading-tight text-foreground">建立你的学习空间</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">开始记录你的成长轨迹</p>
+        <h1 className="text-[28px] font-semibold leading-tight text-foreground">建立你的笔记空间</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">开始记录每天的想法与灵感</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">

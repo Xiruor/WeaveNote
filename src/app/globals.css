@@ -5,6 +5,7 @@
 @import "katex/dist/katex.min.css";
 @import "../styles/markdown.css";
 @import "../styles/studio.css";
+@import "../styles/studio-immersive.css";
 
 @import "../styles/studio-theme.css";
 @import "../styles/zhibao.css";
@@ -70,7 +71,8 @@
   --theme-foreground: #f2f8f4;
   --theme-card: rgba(255, 255, 255, 0.12);
   --theme-card-foreground: #f2f8f4;
-  --theme-popover: rgba(255, 255, 255, 0.16);
+  /* 弹层需要足够不透明：雨林场景背景是视频，16% 白的弹窗会让文字看不清 */
+  --theme-popover: rgba(10, 26, 21, 0.94);
   --theme-popover-foreground: #f2f8f4;
   --theme-primary: #d7ef83;
   --theme-primary-foreground: #051612;
@@ -163,7 +165,7 @@
 [data-scene="rain"].dark {
   --theme-background: #081713;
   --theme-card: rgba(255, 255, 255, 0.1);
-  --theme-popover: rgba(255, 255, 255, 0.14);
+  --theme-popover: rgba(8, 23, 19, 0.94);
   --theme-secondary: rgba(255, 255, 255, 0.08);
   --theme-secondary-foreground: #dceddf;
   --theme-muted: rgba(255, 255, 255, 0.06);
@@ -1541,7 +1543,7 @@
   background: color-mix(in srgb, var(--primary-foreground) 12%, transparent);
 }
 
-/* ── 雨宝精力条 ── */
+/* ── 织宝额度条 ── */
 .energy-fill {
   background: linear-gradient(
     90deg,

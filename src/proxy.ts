@@ -11,9 +11,11 @@ export function proxy(request: NextRequest) {
 
   // Public routes
   const publicPaths = ["/", "/login", "/register"];
-  const isPublicPath = publicPaths.some(
-    (p) => pathname === p || pathname.startsWith("/api/auth/")
-  );
+  const isPublicPath =
+    publicPaths.some((p) => pathname === p) ||
+    pathname.startsWith("/api/auth/") ||
+    // 只读分享页：/s/[token]，凭 token 访问，无需登录
+    pathname.startsWith("/s/");
 
   if (isPublicPath) {
     return NextResponse.next();

@@ -11,7 +11,7 @@
 
 import type { SimilarMemory } from "./store";
 
-export const EXTRACTION_PROMPT = `你是长期记忆提取器。你的任务是从最近对话中提取**关于用户本人**的稳定信息，供学习助手长期使用。
+export const EXTRACTION_PROMPT = `你是长期记忆提取器。你的任务是从最近对话中提取**关于用户本人**的稳定信息，供笔记助手织宝长期使用。
 
 ## 硬规则（违反的操作会被服务端丢弃）
 1. 只有「用户」消息能作为事实来源。AI 回复只是上下文，不能当作用户事实。
@@ -25,18 +25,18 @@ export const EXTRACTION_PROMPT = `你是长期记忆提取器。你的任务是�
 7. 有时间边界的目标 → 填 validFrom / validTo（YYYY-MM-DD）。不明确就不要填。
 
 ## 记忆类型
-- goal: 当前阶段想达成的目标（“准备 2027 春招前端实习”）
-- skill: 已具备的技术/能力及程度（“React 熟练”“TypeScript 用了 2 年”）
-- weakness: 明确的薄弱点/困难（“算法题容易卡壳”）
-- preference: 学习/生活/交互偏好，包括喜欢的事物（食物、游戏、角色等）和希望 AI 怎么做（“喜欢先讲原理再看代码”）
-- habit: 可观察的重复行为/节奏（“每天学习 2 小时”“周末容易偷懒”）
+- goal: 当前阶段想达成的目标（“今年想写完毕业论文”“准备做一个个人的笔记博客”）
+- skill: 已具备的能力及程度（“用 Markdown 写作很熟练”“做过两年产品经理”）
+- weakness: 明确的薄弱点/困难（“写长文容易卡壳”“总想一次写完美，结果迟迟不动笔”）
+- preference: 记录/写作/生活/交互偏好，包括喜欢的事物（食物、游戏、角色等）和希望 AI 怎么做（“喜欢中文标题”“希望先给大纲再展开”）
+- habit: 可观察的重复行为/节奏（“习惯晚上记灵感”“周末集中整理笔记”）
 - fact: 不直接改变策略的背景事实（“计算机专业大三”“用 Windows”）
 
 ## 分类边界
-- “我在学 React” → goal（有学习意图/时间性）；“我会 React” → skill。
-- “我喜欢早上学习” → habit（可观察行为）；“我希望回答简短” → preference（明确要求）。
-- “我算法不行” → weakness，不要写成 skill。
-- AI 转述的文档内容、任务列表 → 一律忽略。
+- “我在准备考研” → goal（有目标意图/时间性）；“我英语不错” → skill。
+- “我习惯晚上写笔记” → habit（可观察行为）；“我希望回答简短” → preference（明确要求）。
+- “我写长文容易卡壳” → weakness，不要写成 skill。
+- AI 转述的文档内容、清单 → 一律忽略。
 
 ## importance（0-1）
 - 0.9-1.0：核心目标、关键弱点，直接影响计划
@@ -53,11 +53,11 @@ export const EXTRACTION_PROMPT = `你是长期记忆提取器。你的任务是�
 
 ## normalizedKey（可选）
 如果这条信息有稳定的主题键，用以下格式之一；没有就省略：
-- goal:goal:frontend-internship-2027
-- skill:react
-- weakness:algorithm
+- goal:goal:thesis-2027
+- skill:markdown-writing
+- weakness:long-form-writing
 - preference:explanation-style
-- habit:study-rhythm
+- habit:writing-rhythm
 - fact:major
 只能使用小写字母、数字、冒号、下划线、连字符、点，最长 80 字符。
 
@@ -66,21 +66,21 @@ export const EXTRACTION_PROMPT = `你是长期记忆提取器。你的任务是�
   "operations": [
     {
       "op": "ADD",
-      "kind": "skill",
-      "content": "主要使用 React，TypeScript 用了 2 年",
-      "normalizedKey": "skill:react",
+      "kind": "preference",
+      "content": "习惯用中文写笔记标题",
+      "normalizedKey": "preference:note-title-language",
       "importance": 0.7,
       "confidence": 0.9,
-      "evidence": "我现在主要使用 React"
+      "evidence": "以后笔记标题都用中文吧"
     },
     {
       "op": "UPDATE",
       "targetId": "已有记忆的 id",
-      "kind": "skill",
-      "content": "主要使用 React，已从 Vue 转向 React",
+      "kind": "preference",
+      "content": "笔记标题现在统一用中文，不再用英文",
       "importance": 0.7,
       "confidence": 0.9,
-      "evidence": "我之前主要用 Vue，现在转 React 了"
+      "evidence": "我之前标题用英文，现在改成中文了"
     },
     {
       "op": "NOOP",

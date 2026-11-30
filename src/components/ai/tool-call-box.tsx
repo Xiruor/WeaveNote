@@ -9,7 +9,7 @@ import type { ViewPart } from "@/lib/ai/parts";
 export type ToolViewPart = Extract<ViewPart, { type: "tool" }>;
 
 /** 还在跑：模型正在吐参数，或参数齐了正在执行（含等审批） */
-function isRunning(state: ToolViewPart["state"]): boolean {
+export function isToolRunning(state: ToolViewPart["state"]): boolean {
   return (
     state === "input-streaming" ||
     state === "input-available" ||
@@ -18,20 +18,21 @@ function isRunning(state: ToolViewPart["state"]): boolean {
   );
 }
 
-function isFailed(state: ToolViewPart["state"]): boolean {
+export function isToolFailed(state: ToolViewPart["state"]): boolean {
   return state === "output-error" || state === "output-denied";
 }
 
-function stepText(part: ToolViewPart): string {
+/** 进行中显示动作的进行时（「正在检索笔记…」），完成/失败显示动作名 */
+export function toolStepText(part: ToolViewPart): string {
   const { label } = toolUi(part.toolName);
-  return isRunning(part.state) ? `正在${label}…` : label;
+  return isToolRunning(part.state) ? `正在${label}…` : label;
 }
 
 function StepIcon({ state, className }: { state: ToolViewPart["state"]; className?: string }) {
-  if (isRunning(state)) {
+  if (isToolRunning(state)) {
     return <CircleNotch className={cn("size-3.5 shrink-0 animate-spin", className)} />;
   }
-  if (isFailed(state)) {
+  if (isToolFailed(state)) {
     return <WarningCircle className={cn("size-3.5 shrink-0", className)} weight="fill" />;
   }
   return <Check className={cn("size-3.5 shrink-0", className)} weight="bold" />;
@@ -53,14 +54,14 @@ export function ToolCallBox({ parts }: { parts: ToolViewPart[] }) {
 
   if (parts.length === 0) return null;
 
-  const running = parts.find((part) => isRunning(part.state));
-  const failures = parts.filter((part) => isFailed(part.state));
+  const running = parts.find((part) => isToolRunning(part.state));
+  const failures = parts.filter((part) => isToolFailed(part.state));
   const done = !running;
 
   // 折叠时头部显示什么：还在跑就显示当前这步；跑完了给个总数
   const head = running ?? parts.at(-1)!;
   const headText = running
-    ? stepText(running)
+    ? toolStepText(running)
     : failures.length > 0
       ? `${parts.length} 步 · ${failures.length} 个失败`
       : `调用了 ${parts.length} 个工具`;
@@ -103,7 +104,7 @@ export function ToolCallBox({ parts }: { parts: ToolViewPart[] }) {
         <ol className="space-y-1 border-t border-white/[0.07] px-3 py-2">
           {parts.map((part, index) => {
             const { kind } = toolUi(part.toolName);
-            const failed = isFailed(part.state);
+            const failed = isToolFailed(part.state);
             return (
               <li
                 key={part.toolCallId || index}
@@ -113,7 +114,7 @@ export function ToolCallBox({ parts }: { parts: ToolViewPart[] }) {
                 )}
               >
                 <StepIcon state={part.state} />
-                <span className="truncate">{stepText(part)}</span>
+                <span className="truncate">{toolStepText(part)}</span>
                 {part.summary ? (
                   <span className="truncate text-white/28">{part.summary}</span>
                 ) : null}

@@ -59,6 +59,19 @@ describe("proposeNoteEdit", () => {
     expect(mocks.proposalCreate).not.toHaveBeenCalled();
   });
 
+  it("新正文与当前笔记完全相同：判失败，不写空提案", async () => {
+    const { proposeNoteEdit } = createNoteTools("u1", { noteId: "n1", conversationId: "c1" });
+    mocks.noteFindFirst.mockResolvedValue({ id: "n1", content: "旧正文" });
+
+    const result = await exec(proposeNoteEdit, { newContent: "旧正文" });
+
+    expect(result).toEqual({
+      success: false,
+      error: "新正文与当前笔记完全相同，没有可应用的改动，请重新生成",
+    });
+    expect(mocks.proposalCreate).not.toHaveBeenCalled();
+  });
+
   it("成功：写提案带 baseHash / conversationId / status=pending，标题理由去首尾空格", async () => {
     const { proposeNoteEdit } = createNoteTools("u1", { noteId: "n1", conversationId: "c1" });
     mocks.noteFindFirst.mockResolvedValue({ id: "n1", content: "旧正文" });

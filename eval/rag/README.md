@@ -28,7 +28,7 @@ npx tsx scripts/eval-rag.ts --exclude 个人简历.docx --configs current --limi
 `questions.local.jsonl`，一行一道题：
 
 ```json
-{"id":"q01","type":"fact","query":"这个学习计划总共多少周？","evidence":[{"sourceName":"PLAN.md","quote":"用 8 周建立 AI Agent 的工程化能力"}]}
+{"id":"q01","type":"fact","query":"笔记里说产品发布时间是哪天？","evidence":[{"sourceName":"项目计划.md","quote":"定在 12 月 20 日发布第一个版本"}]}
 ```
 
 | 字段 | 说明 |

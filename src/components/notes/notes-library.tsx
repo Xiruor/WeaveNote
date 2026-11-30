@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CaretRight,
+  Feather,
   FolderPlus,
   Folder,
   FolderOpen,
@@ -14,6 +15,7 @@ import {
   PushPin,
   SidebarSimple,
   Trash,
+  UploadSimple,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Zhibao } from "@/components/ui/zhibao";
+import { DocumentImportDialog } from "@/components/notes/document-import-dialog";
 
 export interface FolderLite {
   id: string;
@@ -81,6 +84,8 @@ export function NotesLibrary({
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  // 上传文档 / 粘贴文本 → 新建笔记
+  const [importOpen, setImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   // 文件夹侧栏：默认收起，点击才展开
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -277,7 +282,10 @@ export function NotesLibrary({
             folderId: dialog.folderId ?? null,
             content: "",
           })) as { note?: { id: string } } | null;
-          if (data?.note?.id) router.push(`/notes/${data.note.id}`);
+          if (data?.note?.id) {
+            // 新建笔记直接进入写作模式（非专注态），并默认展开设置与 AI 面板
+            router.push(`/notes/${data.note.id}?writing=immersive&focus=0&panels=1`);
+          }
           return true;
         });
       }
@@ -466,9 +474,9 @@ export function NotesLibrary({
             {selected === null ? "全部笔记" : selected === "root" ? "未归档" : folders.find((f) => f.id === selected)?.name ?? "笔记"}
           </h1>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => createFolder(selected === "root" ? null : selected)}>
-              <FolderPlus className="size-4" />
-              新建文件夹
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <UploadSimple className="size-4" />
+              上传文档
             </Button>
             <Button onClick={() => createNote(selected === "root" ? null : selected)}>
               <Plus className="size-4" weight="bold" />
@@ -525,6 +533,16 @@ export function NotesLibrary({
                         </option>
                       ))}
                     </select>
+                    <button
+                      type="button"
+                      title="沉浸创作"
+                      onClick={() =>
+                        router.push(`/notes/${note.id}?writing=immersive&focus=1`)
+                      }
+                      className="rounded p-1 text-muted-foreground hover:text-primary"
+                    >
+                      <Feather className="size-3.5" />
+                    </button>
                     <button
                       type="button"
                       title={note.pinned ? "取消置顶" : "置顶"}
@@ -606,6 +624,12 @@ export function NotesLibrary({
           )}
         </DialogContent>
       </Dialog>
+
+      <DocumentImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        folderId={selected === "root" ? null : selected}
+      />
     </div>
   );
 }

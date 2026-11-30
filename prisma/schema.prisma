@@ -50,6 +50,7 @@ model User {
   noteChunks       NoteChunk[]
   noteProposals    NoteProposal[]
   noteVersions     NoteVersion[]
+  noteShares       NoteShare[]
 
   // ── 用量记账 ──
   tokenUsages      TokenUsage[]
@@ -361,6 +362,7 @@ model Note {
   chunks    NoteChunk[]
   proposals NoteProposal[]
   versions  NoteVersion[]
+  shares    NoteShare[]
 
   @@index([userId, updatedAt])
   @@index([userId, folderId])
@@ -422,6 +424,23 @@ model NoteVersion {
 
   @@index([noteId, createdAt])
   @@map("noteversion")
+}
+
+/// 笔记只读分享链接：token 唯一，/s/[token] 无需登录即可阅读。
+model NoteShare {
+  id        String   @id @default(cuid())
+  noteId    String
+  userId    String
+  token     String   @unique
+  /// 分享时的写作模式：markdown（预览排版）| immersive（沉浸写作排版）
+  mode      String   @default("markdown")
+  createdAt DateTime @default(now())
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([noteId])
+  @@map("noteshare")
 }
 
 model Notification {

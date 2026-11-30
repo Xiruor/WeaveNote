@@ -219,6 +219,7 @@ export type NoteWhereInput = {
   chunks?: Prisma.NoteChunkListRelationFilter
   proposals?: Prisma.NoteProposalListRelationFilter
   versions?: Prisma.NoteVersionListRelationFilter
+  shares?: Prisma.NoteShareListRelationFilter
 }
 
 export type NoteOrderByWithRelationInput = {
@@ -236,6 +237,7 @@ export type NoteOrderByWithRelationInput = {
   chunks?: Prisma.NoteChunkOrderByRelationAggregateInput
   proposals?: Prisma.NoteProposalOrderByRelationAggregateInput
   versions?: Prisma.NoteVersionOrderByRelationAggregateInput
+  shares?: Prisma.NoteShareOrderByRelationAggregateInput
 }
 
 export type NoteWhereUniqueInput = Prisma.AtLeast<{
@@ -256,6 +258,7 @@ export type NoteWhereUniqueInput = Prisma.AtLeast<{
   chunks?: Prisma.NoteChunkListRelationFilter
   proposals?: Prisma.NoteProposalListRelationFilter
   versions?: Prisma.NoteVersionListRelationFilter
+  shares?: Prisma.NoteShareListRelationFilter
 }, "id">
 
 export type NoteOrderByWithAggregationInput = {
@@ -301,6 +304,7 @@ export type NoteCreateInput = {
   chunks?: Prisma.NoteChunkCreateNestedManyWithoutNoteInput
   proposals?: Prisma.NoteProposalCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareCreateNestedManyWithoutNoteInput
 }
 
 export type NoteUncheckedCreateInput = {
@@ -316,6 +320,7 @@ export type NoteUncheckedCreateInput = {
   chunks?: Prisma.NoteChunkUncheckedCreateNestedManyWithoutNoteInput
   proposals?: Prisma.NoteProposalUncheckedCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionUncheckedCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareUncheckedCreateNestedManyWithoutNoteInput
 }
 
 export type NoteUpdateInput = {
@@ -331,6 +336,7 @@ export type NoteUpdateInput = {
   chunks?: Prisma.NoteChunkUpdateManyWithoutNoteNestedInput
   proposals?: Prisma.NoteProposalUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteUncheckedUpdateInput = {
@@ -346,6 +352,7 @@ export type NoteUncheckedUpdateInput = {
   chunks?: Prisma.NoteChunkUncheckedUpdateManyWithoutNoteNestedInput
   proposals?: Prisma.NoteProposalUncheckedUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUncheckedUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUncheckedUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteCreateManyInput = {
@@ -559,6 +566,20 @@ export type NoteUpdateOneRequiredWithoutVersionsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.NoteUpdateToOneWithWhereWithoutVersionsInput, Prisma.NoteUpdateWithoutVersionsInput>, Prisma.NoteUncheckedUpdateWithoutVersionsInput>
 }
 
+export type NoteCreateNestedOneWithoutSharesInput = {
+  create?: Prisma.XOR<Prisma.NoteCreateWithoutSharesInput, Prisma.NoteUncheckedCreateWithoutSharesInput>
+  connectOrCreate?: Prisma.NoteCreateOrConnectWithoutSharesInput
+  connect?: Prisma.NoteWhereUniqueInput
+}
+
+export type NoteUpdateOneRequiredWithoutSharesNestedInput = {
+  create?: Prisma.XOR<Prisma.NoteCreateWithoutSharesInput, Prisma.NoteUncheckedCreateWithoutSharesInput>
+  connectOrCreate?: Prisma.NoteCreateOrConnectWithoutSharesInput
+  upsert?: Prisma.NoteUpsertWithoutSharesInput
+  connect?: Prisma.NoteWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.NoteUpdateToOneWithWhereWithoutSharesInput, Prisma.NoteUpdateWithoutSharesInput>, Prisma.NoteUncheckedUpdateWithoutSharesInput>
+}
+
 export type NoteCreateWithoutUserInput = {
   id?: string
   title: string
@@ -571,6 +592,7 @@ export type NoteCreateWithoutUserInput = {
   chunks?: Prisma.NoteChunkCreateNestedManyWithoutNoteInput
   proposals?: Prisma.NoteProposalCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareCreateNestedManyWithoutNoteInput
 }
 
 export type NoteUncheckedCreateWithoutUserInput = {
@@ -585,6 +607,7 @@ export type NoteUncheckedCreateWithoutUserInput = {
   chunks?: Prisma.NoteChunkUncheckedCreateNestedManyWithoutNoteInput
   proposals?: Prisma.NoteProposalUncheckedCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionUncheckedCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareUncheckedCreateNestedManyWithoutNoteInput
 }
 
 export type NoteCreateOrConnectWithoutUserInput = {
@@ -640,6 +663,7 @@ export type NoteCreateWithoutFolderInput = {
   chunks?: Prisma.NoteChunkCreateNestedManyWithoutNoteInput
   proposals?: Prisma.NoteProposalCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareCreateNestedManyWithoutNoteInput
 }
 
 export type NoteUncheckedCreateWithoutFolderInput = {
@@ -654,6 +678,7 @@ export type NoteUncheckedCreateWithoutFolderInput = {
   chunks?: Prisma.NoteChunkUncheckedCreateNestedManyWithoutNoteInput
   proposals?: Prisma.NoteProposalUncheckedCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionUncheckedCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareUncheckedCreateNestedManyWithoutNoteInput
 }
 
 export type NoteCreateOrConnectWithoutFolderInput = {
@@ -694,6 +719,7 @@ export type NoteCreateWithoutChunksInput = {
   folder?: Prisma.FolderCreateNestedOneWithoutNotesInput
   proposals?: Prisma.NoteProposalCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareCreateNestedManyWithoutNoteInput
 }
 
 export type NoteUncheckedCreateWithoutChunksInput = {
@@ -708,6 +734,7 @@ export type NoteUncheckedCreateWithoutChunksInput = {
   updatedAt?: Date | string
   proposals?: Prisma.NoteProposalUncheckedCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionUncheckedCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareUncheckedCreateNestedManyWithoutNoteInput
 }
 
 export type NoteCreateOrConnectWithoutChunksInput = {
@@ -738,6 +765,7 @@ export type NoteUpdateWithoutChunksInput = {
   folder?: Prisma.FolderUpdateOneWithoutNotesNestedInput
   proposals?: Prisma.NoteProposalUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteUncheckedUpdateWithoutChunksInput = {
@@ -752,6 +780,7 @@ export type NoteUncheckedUpdateWithoutChunksInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   proposals?: Prisma.NoteProposalUncheckedUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUncheckedUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUncheckedUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteCreateWithoutProposalsInput = {
@@ -766,6 +795,7 @@ export type NoteCreateWithoutProposalsInput = {
   folder?: Prisma.FolderCreateNestedOneWithoutNotesInput
   chunks?: Prisma.NoteChunkCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareCreateNestedManyWithoutNoteInput
 }
 
 export type NoteUncheckedCreateWithoutProposalsInput = {
@@ -780,6 +810,7 @@ export type NoteUncheckedCreateWithoutProposalsInput = {
   updatedAt?: Date | string
   chunks?: Prisma.NoteChunkUncheckedCreateNestedManyWithoutNoteInput
   versions?: Prisma.NoteVersionUncheckedCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareUncheckedCreateNestedManyWithoutNoteInput
 }
 
 export type NoteCreateOrConnectWithoutProposalsInput = {
@@ -810,6 +841,7 @@ export type NoteUpdateWithoutProposalsInput = {
   folder?: Prisma.FolderUpdateOneWithoutNotesNestedInput
   chunks?: Prisma.NoteChunkUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteUncheckedUpdateWithoutProposalsInput = {
@@ -824,6 +856,7 @@ export type NoteUncheckedUpdateWithoutProposalsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   chunks?: Prisma.NoteChunkUncheckedUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUncheckedUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUncheckedUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteCreateWithoutVersionsInput = {
@@ -838,6 +871,7 @@ export type NoteCreateWithoutVersionsInput = {
   folder?: Prisma.FolderCreateNestedOneWithoutNotesInput
   chunks?: Prisma.NoteChunkCreateNestedManyWithoutNoteInput
   proposals?: Prisma.NoteProposalCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareCreateNestedManyWithoutNoteInput
 }
 
 export type NoteUncheckedCreateWithoutVersionsInput = {
@@ -852,6 +886,7 @@ export type NoteUncheckedCreateWithoutVersionsInput = {
   updatedAt?: Date | string
   chunks?: Prisma.NoteChunkUncheckedCreateNestedManyWithoutNoteInput
   proposals?: Prisma.NoteProposalUncheckedCreateNestedManyWithoutNoteInput
+  shares?: Prisma.NoteShareUncheckedCreateNestedManyWithoutNoteInput
 }
 
 export type NoteCreateOrConnectWithoutVersionsInput = {
@@ -882,6 +917,7 @@ export type NoteUpdateWithoutVersionsInput = {
   folder?: Prisma.FolderUpdateOneWithoutNotesNestedInput
   chunks?: Prisma.NoteChunkUpdateManyWithoutNoteNestedInput
   proposals?: Prisma.NoteProposalUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteUncheckedUpdateWithoutVersionsInput = {
@@ -896,6 +932,83 @@ export type NoteUncheckedUpdateWithoutVersionsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   chunks?: Prisma.NoteChunkUncheckedUpdateManyWithoutNoteNestedInput
   proposals?: Prisma.NoteProposalUncheckedUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUncheckedUpdateManyWithoutNoteNestedInput
+}
+
+export type NoteCreateWithoutSharesInput = {
+  id?: string
+  title: string
+  content?: string
+  pinned?: boolean
+  indexHash?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  user: Prisma.UserCreateNestedOneWithoutNotesInput
+  folder?: Prisma.FolderCreateNestedOneWithoutNotesInput
+  chunks?: Prisma.NoteChunkCreateNestedManyWithoutNoteInput
+  proposals?: Prisma.NoteProposalCreateNestedManyWithoutNoteInput
+  versions?: Prisma.NoteVersionCreateNestedManyWithoutNoteInput
+}
+
+export type NoteUncheckedCreateWithoutSharesInput = {
+  id?: string
+  userId: string
+  folderId?: string | null
+  title: string
+  content?: string
+  pinned?: boolean
+  indexHash?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  chunks?: Prisma.NoteChunkUncheckedCreateNestedManyWithoutNoteInput
+  proposals?: Prisma.NoteProposalUncheckedCreateNestedManyWithoutNoteInput
+  versions?: Prisma.NoteVersionUncheckedCreateNestedManyWithoutNoteInput
+}
+
+export type NoteCreateOrConnectWithoutSharesInput = {
+  where: Prisma.NoteWhereUniqueInput
+  create: Prisma.XOR<Prisma.NoteCreateWithoutSharesInput, Prisma.NoteUncheckedCreateWithoutSharesInput>
+}
+
+export type NoteUpsertWithoutSharesInput = {
+  update: Prisma.XOR<Prisma.NoteUpdateWithoutSharesInput, Prisma.NoteUncheckedUpdateWithoutSharesInput>
+  create: Prisma.XOR<Prisma.NoteCreateWithoutSharesInput, Prisma.NoteUncheckedCreateWithoutSharesInput>
+  where?: Prisma.NoteWhereInput
+}
+
+export type NoteUpdateToOneWithWhereWithoutSharesInput = {
+  where?: Prisma.NoteWhereInput
+  data: Prisma.XOR<Prisma.NoteUpdateWithoutSharesInput, Prisma.NoteUncheckedUpdateWithoutSharesInput>
+}
+
+export type NoteUpdateWithoutSharesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneRequiredWithoutNotesNestedInput
+  folder?: Prisma.FolderUpdateOneWithoutNotesNestedInput
+  chunks?: Prisma.NoteChunkUpdateManyWithoutNoteNestedInput
+  proposals?: Prisma.NoteProposalUpdateManyWithoutNoteNestedInput
+  versions?: Prisma.NoteVersionUpdateManyWithoutNoteNestedInput
+}
+
+export type NoteUncheckedUpdateWithoutSharesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chunks?: Prisma.NoteChunkUncheckedUpdateManyWithoutNoteNestedInput
+  proposals?: Prisma.NoteProposalUncheckedUpdateManyWithoutNoteNestedInput
+  versions?: Prisma.NoteVersionUncheckedUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteCreateManyUserInput = {
@@ -921,6 +1034,7 @@ export type NoteUpdateWithoutUserInput = {
   chunks?: Prisma.NoteChunkUpdateManyWithoutNoteNestedInput
   proposals?: Prisma.NoteProposalUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteUncheckedUpdateWithoutUserInput = {
@@ -935,6 +1049,7 @@ export type NoteUncheckedUpdateWithoutUserInput = {
   chunks?: Prisma.NoteChunkUncheckedUpdateManyWithoutNoteNestedInput
   proposals?: Prisma.NoteProposalUncheckedUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUncheckedUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUncheckedUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteUncheckedUpdateManyWithoutUserInput = {
@@ -971,6 +1086,7 @@ export type NoteUpdateWithoutFolderInput = {
   chunks?: Prisma.NoteChunkUpdateManyWithoutNoteNestedInput
   proposals?: Prisma.NoteProposalUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteUncheckedUpdateWithoutFolderInput = {
@@ -985,6 +1101,7 @@ export type NoteUncheckedUpdateWithoutFolderInput = {
   chunks?: Prisma.NoteChunkUncheckedUpdateManyWithoutNoteNestedInput
   proposals?: Prisma.NoteProposalUncheckedUpdateManyWithoutNoteNestedInput
   versions?: Prisma.NoteVersionUncheckedUpdateManyWithoutNoteNestedInput
+  shares?: Prisma.NoteShareUncheckedUpdateManyWithoutNoteNestedInput
 }
 
 export type NoteUncheckedUpdateManyWithoutFolderInput = {
@@ -1007,12 +1124,14 @@ export type NoteCountOutputType = {
   chunks: number
   proposals: number
   versions: number
+  shares: number
 }
 
 export type NoteCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   chunks?: boolean | NoteCountOutputTypeCountChunksArgs
   proposals?: boolean | NoteCountOutputTypeCountProposalsArgs
   versions?: boolean | NoteCountOutputTypeCountVersionsArgs
+  shares?: boolean | NoteCountOutputTypeCountSharesArgs
 }
 
 /**
@@ -1046,6 +1165,13 @@ export type NoteCountOutputTypeCountVersionsArgs<ExtArgs extends runtime.Types.E
   where?: Prisma.NoteVersionWhereInput
 }
 
+/**
+ * NoteCountOutputType without action
+ */
+export type NoteCountOutputTypeCountSharesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.NoteShareWhereInput
+}
+
 
 export type NoteSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1062,6 +1188,7 @@ export type NoteSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   chunks?: boolean | Prisma.Note$chunksArgs<ExtArgs>
   proposals?: boolean | Prisma.Note$proposalsArgs<ExtArgs>
   versions?: boolean | Prisma.Note$versionsArgs<ExtArgs>
+  shares?: boolean | Prisma.Note$sharesArgs<ExtArgs>
   _count?: boolean | Prisma.NoteCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["note"]>
 
@@ -1112,6 +1239,7 @@ export type NoteInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   chunks?: boolean | Prisma.Note$chunksArgs<ExtArgs>
   proposals?: boolean | Prisma.Note$proposalsArgs<ExtArgs>
   versions?: boolean | Prisma.Note$versionsArgs<ExtArgs>
+  shares?: boolean | Prisma.Note$sharesArgs<ExtArgs>
   _count?: boolean | Prisma.NoteCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type NoteIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1131,6 +1259,7 @@ export type $NotePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     chunks: Prisma.$NoteChunkPayload<ExtArgs>[]
     proposals: Prisma.$NoteProposalPayload<ExtArgs>[]
     versions: Prisma.$NoteVersionPayload<ExtArgs>[]
+    shares: Prisma.$NoteSharePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1544,6 +1673,7 @@ export interface Prisma__NoteClient<T, Null = never, ExtArgs extends runtime.Typ
   chunks<T extends Prisma.Note$chunksArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Note$chunksArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NoteChunkPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   proposals<T extends Prisma.Note$proposalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Note$proposalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NoteProposalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   versions<T extends Prisma.Note$versionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Note$versionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NoteVersionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  shares<T extends Prisma.Note$sharesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Note$sharesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NoteSharePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2071,6 +2201,30 @@ export type Note$versionsArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   distinct?: Prisma.NoteVersionScalarFieldEnum | Prisma.NoteVersionScalarFieldEnum[]
+}
+
+/**
+ * Note.shares
+ */
+export type Note$sharesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the NoteShare
+   */
+  select?: Prisma.NoteShareSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the NoteShare
+   */
+  omit?: Prisma.NoteShareOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.NoteShareInclude<ExtArgs> | null
+  where?: Prisma.NoteShareWhereInput
+  orderBy?: Prisma.NoteShareOrderByWithRelationInput | Prisma.NoteShareOrderByWithRelationInput[]
+  cursor?: Prisma.NoteShareWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.NoteShareScalarFieldEnum | Prisma.NoteShareScalarFieldEnum[]
 }
 
 /**

@@ -7,6 +7,8 @@
  * 命中缓存后，块挂载的首帧就是最终高度，不再有高度跳变。
  *
  * 同一份源码在不同主题下图色不同，所以缓存按 主题 + 源码哈希 分桶。
+ * themeVariables 改了配色后清一次缓存（切换预设时 bumpThemeVariablesVersion）
+ * 让下图自动重渲染。
  */
 
 export type MermaidTheme = "dark" | "default";
@@ -51,6 +53,14 @@ function setCachedDiagram(source: string, theme: MermaidTheme, svg: string) {
   svgCache.set(cacheKey(source, theme), svg);
 }
 
+/**
+ * 强制清缓存：mermaid themeVariables 配色更新后（调 bumpMermaidCacheVersion）
+ * 下一次 renderDiagram 之前自动调用一次，避免老配色的 SVG 还在。
+ */
+export function clearDiagramCache(): void {
+  svgCache.clear();
+}
+
 type MermaidModule = typeof import("mermaid").default;
 
 /** mermaid 全局只加载一次；失败时清空，下次还能重试 */
@@ -67,8 +77,58 @@ function loadMermaid(): Promise<MermaidModule> {
   return mermaidLoader;
 }
 
-/** 上一次 initialize 用的主题；mermaid 的配置是全局的，切主题要重新 initialize */
+// ── themeVariables ──────────────────────────────────────────────────────
+//
+// mermaid 内置主题（dark: 深紫底 #0d1117，default: 米白底 #fafafa）和我们外层
+// 画布底色不完全一致。纯色预设还能容忍，但带背景图的场景预设里，SVG 底色和
+// 背景图融在一起，节点边界消失、文字看不清。这里强制覆盖成稳定的黑 / 白，
+// 让 SVG 输出里自带一层独立的底色，和外层画布解耦。
+
+const THEME_VARIABLES_DARK = {
+  background: "#0c0c0c",
+  primaryColor: "#1c1c1c",
+  primaryTextColor: "#e8e8e8",
+  primaryBorderColor: "#2a2a2a",
+  lineColor: "#555555",
+  secondaryColor: "#181818",
+  tertiaryColor: "#222222",
+  textColor: "#e8e8e8",
+  mainBkg: "#1c1c1c",
+  nodeBorder: "#2a2a2a",
+  clusterBkg: "#141414",
+  clusterBorder: "#333333",
+  titleColor: "#ffffff",
+  edgeLabelBackground: "#0c0c0c",
+};
+
+const THEME_VARIABLES_DEFAULT = {
+  background: "#ffffff",
+};
+
+function themeVariablesFor(theme: MermaidTheme): Record<string, string> {
+  return theme === "dark" ? THEME_VARIABLES_DARK : THEME_VARIABLES_DEFAULT;
+}
+
+/**
+ * 当前 themeVariables 版本号。切预设时 bumpMermaidCacheVersion() 调用后，
+ * renderDiagram 里发现版本号变了就清缓存 + 重新 initialize。
+ *
+ * 之所以不直接在切预设时就清，是因为切换是在编辑器组件里触发的，那时还没
+ * 加载 mermaid，清了也白清——等到下一次 renderDiagram 被调用时再做才有效。
+ */
+let cacheVersion = 0;
+let lastAppliedCacheVersion = -1;
+
+/** 切主题后调一次，让下图在下一次 renderDiagram 时自动重渲染 */
+export function bumpMermaidCacheVersion(): void {
+  cacheVersion += 1;
+}
+
+// ── 渲染 ────────────────────────────────────────────────────────────────
+
+/** 上一次 initialize 用的主题 + themeVariables 快照；变了就重 initialize */
 let initializedTheme: MermaidTheme | null = null;
+let initializedVarsSnap = "";
 
 /** mermaid.render 的 id 会落到 DOM 上，必须每次唯一，否则并发渲染会互相覆盖 */
 let renderSeq = 0;
@@ -99,21 +159,33 @@ export async function renderDiagram(
   theme: MermaidTheme,
   fontFamily?: string
 ): Promise<string> {
+  // themeVariables 版本变了：清缓存 + 强制重 initialize
+  if (lastAppliedCacheVersion !== cacheVersion) {
+    svgCache.clear();
+    initializedTheme = null;
+    initializedVarsSnap = "";
+    lastAppliedCacheVersion = cacheVersion;
+  }
+
   const cached = getCachedDiagram(source, theme);
   if (cached) return cached;
 
   const mermaid = await loadMermaid();
-  if (initializedTheme !== theme) {
+  const vars = themeVariablesFor(theme);
+  const varsSnap = JSON.stringify(vars);
+  if (initializedTheme !== theme || initializedVarsSnap !== varsSnap) {
     mermaid.initialize({
       startOnLoad: false,
       // strict：标签里的 HTML 一律转义，防止笔记正文里的图注入脚本
       securityLevel: "strict",
       theme,
+      themeVariables: vars,
       // 不追加错误图：解析失败交给调用方回退成代码块
       suppressErrorRendering: true,
       fontFamily,
     });
     initializedTheme = theme;
+    initializedVarsSnap = varsSnap;
   }
 
   renderSeq += 1;

@@ -108,6 +108,11 @@ export type NoteProposal = Prisma.NoteProposalModel
  */
 export type NoteVersion = Prisma.NoteVersionModel
 /**
+ * Model NoteShare
+ * 笔记只读分享链接：token 唯一，/s/[token] 无需登录即可阅读。
+ */
+export type NoteShare = Prisma.NoteShareModel
+/**
  * Model Notification
  * 
  */

@@ -11,6 +11,9 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  /* hidden 仍可被 focus / scrollIntoView 程序化滚动：面板进出场时整页会横向偏移。
+     clip 不产生滚动容器，彻底杜绝这种偏移（不支持时回落到上一行的 hidden） */
+  overflow: clip;
   background-color: #050505;
   transition: background-color 300ms ease, color 300ms ease;
 }
@@ -56,6 +59,13 @@
   background-color: color-mix(in srgb, var(--studio-base, #000) calc(var(--studio-surface-alpha, 0.7) * 100%), transparent);
 }
 
+/* 纯色主题：顶栏底色恒等于写作模式的「书桌」底色（--studio-desk-bg → --studio-base）。
+   Markdown / 专注 / 编辑等分栏用的是更亮的画布色，顶栏不该跟着画布 / --background 走，
+   否则四个纯色主题里只有卡其（base 与 background 恰好相同）看着是对的。 */
+.studio-root[data-preset$="-pure"] .studio-header {
+  background-color: var(--studio-desk-bg, var(--studio-base));
+}
+
 /* 顶栏独立的"多 15% 保护"alpha：同色板 base，但 alpha 单独变量 */
 .studio-root .studio-header-mask {
   position: absolute;
@@ -80,6 +90,10 @@
   --studio-text-muted: #9aa4b2;
   --studio-heading: #ffffff;
   --studio-link: #7dd3fc;
+  /* 文本输入光标：暗色底用白色，保证可见 */
+  --studio-caret: #ffffff;
+  /* 鼠标 I 型光标（悬停文本时的指针）：暗色底用白色 */
+  --studio-cursor-text: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='20'%20viewBox='0%200%2016%2024'%3E%3Cpath%20d='M8%203v18M4.5%203h7M4.5%2021h7'%20fill='none'%20stroke='%23ffffff'%20stroke-width='1.5'%20stroke-linecap='round'/%3E%3C/svg%3E") 8 12, text;
   --studio-mark-bg: rgba(125, 211, 252, 0.35);
   --studio-mark-fg: #ffffff;
   --studio-quote-bg: rgba(125, 211, 252, 0.07);
@@ -108,6 +122,10 @@
   --studio-text-muted: #5a6070;
   --studio-heading: #0b0d10;
   --studio-link: #2563eb;
+  /* 文本输入光标：亮色底用黑色 */
+  --studio-caret: #000000;
+  /* 鼠标 I 型光标（悬停文本时的指针）：亮色底用黑色 */
+  --studio-cursor-text: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='20'%20viewBox='0%200%2016%2024'%3E%3Cpath%20d='M8%203v18M4.5%203h7M4.5%2021h7'%20fill='none'%20stroke='%23000000'%20stroke-width='1.5'%20stroke-linecap='round'/%3E%3C/svg%3E") 8 12, text;
   --studio-mark-bg: rgba(37, 99, 235, 0.22);
   --studio-mark-fg: #0b0d10;
   --studio-quote-bg: rgba(37, 99, 235, 0.05);
@@ -138,6 +156,10 @@
   --studio-heading: #8a6f4a;
   /* 标题：比正文稍深的浅咖啡，层次分明 */
   --studio-link: #8a6f4a;
+  /* 文本输入光标：浅底用黑色 */
+  --studio-caret: #000000;
+  /* 鼠标 I 型光标（悬停文本时的指针）：浅底用黑色 */
+  --studio-cursor-text: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='20'%20viewBox='0%200%2016%2024'%3E%3Cpath%20d='M8%203v18M4.5%203h7M4.5%2021h7'%20fill='none'%20stroke='%23000000'%20stroke-width='1.5'%20stroke-linecap='round'/%3E%3C/svg%3E") 8 12, text;
   --studio-mark-bg: rgba(138, 111, 74, 0.28);
   --studio-mark-fg: #3e2f1a;
   --studio-quote-bg: rgba(214, 190, 152, 0.25);
@@ -421,7 +443,7 @@
   --hljs-class: #e0d4b8;
 }
 
-/* 4. 暗色：纯黑灰白系（纯暗底 + 白按钮） */
+/* 4. 暗色：纯黑灰白系（纯暗底 + 白按钮；正文比侧栏略亮一层） */
 .studio-root[data-preset="dark-pure"] {
   --primary: #e0e0e0;
   --primary-foreground: #1a1a1a;
@@ -440,7 +462,9 @@
   --popover-foreground: #e8e8e8;
   --input: rgba(255, 255, 255, 0.06);
   --muted: rgba(255, 255, 255, 0.04);
-  --studio-base: #121212;
+  --studio-base: #101010;
+  --studio-canvas-bg: #1b1b1b;
+  --studio-panel-bg: #151515;
   --studio-text: #e8e8e8;
   --studio-text-muted: #888888;
   --studio-heading: #ffffff;
@@ -456,7 +480,7 @@
   --studio-border: rgba(255, 255, 255, 0.08);
 }
 
-/* 5. 亮色：纯白系（纯白底 + 深灰按钮） */
+/* 5. 亮色：浅灰工作区 + 白色正文（参照番茄作家助手） */
 .studio-root[data-preset="light-pure"] {
   --primary: #1a1a1a;
   --primary-foreground: #ffffff;
@@ -475,7 +499,9 @@
   --popover-foreground: #1a1a1a;
   --input: rgba(0, 0, 0, 0.06);
   --muted: rgba(0, 0, 0, 0.03);
-  --studio-base: #ffffff;
+  --studio-base: #e9ebee;
+  --studio-canvas-bg: #ffffff;
+  --studio-panel-bg: #f2f3f5;
   --studio-text: #1a1a1a;
   --studio-text-muted: #666666;
   --studio-heading: #000000;
@@ -491,39 +517,41 @@
   --studio-border: rgba(0, 0, 0, 0.1);
 }
 
-/* 6. 卡其：纯卡其系（奶油底 + 暖棕按钮，无背景图） */
+/* 6. 卡其：暖米黄阅读器配色（深棕字 + 米色画布，参照起点阅读） */
 .studio-root[data-preset="khaki-pure"] {
-  --primary: #f5efde;
-  --primary-foreground: #4a3a28;
-  --foreground: #8a6f4a;
-  --muted-foreground: #a89070;
-  --background: #efe7d2;
-  --border: rgba(130, 105, 60, 0.18);
-  --accent: rgba(161, 116, 54, 0.1);
-  --accent-foreground: #6b5436;
-  --secondary: rgba(161, 116, 54, 0.06);
-  --secondary-foreground: #8a6f4a;
-  --ring: #f5efde;
-  --card: rgba(161, 116, 54, 0.04);
-  --card-foreground: #8a6f4a;
-  --popover: rgba(239, 231, 210, 0.95);
-  --popover-foreground: #8a6f4a;
-  --input: rgba(130, 105, 60, 0.12);
-  --muted: rgba(161, 116, 54, 0.06);
-  --studio-base: #efe7d2;
-  --studio-text: #8a6f4a;
-  --studio-text-muted: #a89070;
-  --studio-heading: #8a6f4a;
-  --studio-link: #8a6f4a;
-  --studio-mark-bg: rgba(138, 111, 74, 0.28);
-  --studio-mark-fg: #3e2f1a;
-  --studio-quote-bg: rgba(214, 190, 152, 0.25);
-  --studio-quote-border: rgba(184, 151, 106, 0.55);
+  --primary: #f3ead6;
+  --primary-foreground: #3e3225;
+  --foreground: #3e3225;
+  --muted-foreground: #8a7a5f;
+  --background: #e8dfca;
+  --border: rgba(120, 96, 60, 0.2);
+  --accent: rgba(154, 118, 68, 0.1);
+  --accent-foreground: #5c4728;
+  --secondary: rgba(154, 118, 68, 0.06);
+  --secondary-foreground: #5c4728;
+  --ring: #f3ead6;
+  --card: rgba(154, 118, 68, 0.04);
+  --card-foreground: #3e3225;
+  --popover: rgba(247, 242, 229, 0.97);
+  --popover-foreground: #3e3225;
+  --input: rgba(120, 96, 60, 0.14);
+  --muted: rgba(154, 118, 68, 0.06);
+  --studio-base: #e8dfca;
+  --studio-canvas-bg: #f7f2e5;
+  --studio-panel-bg: #f0e8d7;
+  --studio-text: #3e3225;
+  --studio-text-muted: #8a7a5f;
+  --studio-heading: #2b2114;
+  --studio-link: #8a6438;
+  --studio-mark-bg: rgba(148, 105, 58, 0.26);
+  --studio-mark-fg: #2b2114;
+  --studio-quote-bg: rgba(214, 190, 152, 0.3);
+  --studio-quote-border: rgba(154, 122, 78, 0.55);
   --studio-code-inline-bg: rgba(130, 105, 60, 0.14);
-  --studio-code-inline-text: #8a5a1f;
+  --studio-code-inline-text: #7a5220;
   --studio-hr: rgba(130, 105, 60, 0.22);
-  --studio-th-bg: rgba(184, 151, 106, 0.12);
-  --studio-border: rgba(130, 105, 60, 0.18);
+  --studio-th-bg: rgba(184, 151, 106, 0.14);
+  --studio-border: rgba(120, 96, 60, 0.2);
 }
 
 /* 7. 抹茶：淡白绿系（浅绿白底 + 柔绿按钮 + 抹茶绿文字，无背景图） */
@@ -545,7 +573,9 @@
   --popover-foreground: #4a7a5a;
   --input: rgba(122, 175, 143, 0.1);
   --muted: rgba(122, 175, 143, 0.06);
-  --studio-base: #f3f8f5;
+  --studio-base: #e6eee0;
+  --studio-canvas-bg: #f8fbf4;
+  --studio-panel-bg: #eff5ea;
   --studio-text: #4a7a5a;
   --studio-text-muted: #7aaa8a;
   --studio-heading: #3a6a4a;
@@ -559,6 +589,78 @@
   --studio-hr: rgba(122, 175, 143, 0.12);
   --studio-th-bg: rgba(122, 175, 143, 0.04);
   --studio-border: rgba(122, 175, 143, 0.15);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   工作台三区底色
+   中间正文（canvas）/ 左右侧栏（panel）各自一层背景，
+   纯色主题下三块颜色分开；带背景图的场景主题保持透明，让背景图透出来。
+   ════════════════════════════════════════════════════════════════ */
+.studio-root .studio-canvas {
+  background-color: var(--studio-canvas-bg, transparent);
+  transition: background-color 300ms ease;
+}
+
+.studio-root .studio-panel {
+  background-color: var(--studio-panel-bg, transparent);
+  transition: background-color 300ms ease;
+}
+
+/* 场景主题没有纯色画布：侧栏沿用原来那层「底色 40%」薄纱，保证图片上可读 */
+.studio-root[data-preset="dark-rain"],
+.studio-root[data-preset="light-snow"],
+.studio-root[data-preset="khaki-cloud"] {
+  --studio-panel-bg: color-mix(in srgb, var(--studio-base) 40%, transparent);
+  /* 场景主题的写作区直接透出背景图，不做「一页纸」 */
+  --studio-desk-bg: transparent;
+  --studio-page-bg: transparent;
+  --studio-page-shadow: none;
+}
+
+/* 写作模式：正文两侧的「书桌」底色（默认取页面底色） */
+.studio-root .studio-desk {
+  background-color: var(--studio-desk-bg, var(--studio-base));
+  transition: background-color 300ms ease;
+}
+
+/* 写作模式：设置栏 / AI 栏都是浮层。正文舞台按两侧让出的宽度重新定位，
+   正文于是在两块面板之间居中：AI 与正文之间留一条底色带，
+   左侧底色则被左移后的正文盖住一部分。
+
+   刻意不做过渡：面板本身也不补间宽度，两者在同一帧到位，
+   于是展开面板时正文「本来就在那儿」，不会被面板先盖住再缩回。 */
+@media (min-width: 768px) {
+  .studio-root .studio-stage-inset {
+    left: var(--studio-inset-left, 0px);
+    right: var(--studio-inset-right, 0px);
+  }
+}
+
+/* 写作模式：居中的「一页纸」，比书桌亮/暗一层，形成纸张的分隔感 */
+.studio-root .studio-page {
+  position: relative;
+  background-color: var(--studio-page-bg, var(--studio-canvas-bg, transparent));
+  box-shadow: var(--studio-page-shadow,
+      0 1px 2px rgba(0, 0, 0, 0.05),
+      0 18px 48px -24px rgba(0, 0, 0, 0.32));
+  transition: background-color 300ms ease;
+}
+
+/* 写作专注态：纸张降级为不滚动的背景层（滚动交给铺满舞台的滚动层，
+   滚动条才能贴到窗口最右侧），自身不接收事件 */
+.studio-root .studio-page-backdrop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* 专注态滚动层两侧各留一条滚动条槽位：右侧滚动条照样贴在窗口最右，
+   内容盒因此左右对称，正文列与居中的纸张背景严格对齐（否则会左偏半条滚动条） */
+.studio-root .studio-focus-scroll .studio-immersive {
+  scrollbar-gutter: stable both-edges;
 }
 
 /* ── 阅读面板（Markdown）文字绑定变量 ── */
@@ -631,13 +733,21 @@
 /* ── 编辑面板 textarea 绑定变量 ── */
 .studio-root .studio-edit-textarea {
   color: var(--studio-text) !important;
-  caret-color: color-mix(in srgb, var(--studio-text) 70%, transparent);
+  caret-color: var(--studio-caret, var(--studio-text));
   selection: var(--studio-link);
 }
 
 .studio-root .studio-edit-textarea::selection {
   background: color-mix(in srgb, var(--studio-link) 35%, transparent);
   color: var(--studio-text);
+}
+
+/* 鼠标 I 型光标：系统 I 型光标的颜色不受 CSS 控制，只能用内联 SVG 光标覆盖。
+   跟随主题明暗（--studio-cursor-text），且只作用在真正可编辑的文本面上，
+   只读态（专注模式 / 归档）仍保持默认箭头 */
+.studio-root .studio-edit-textarea:not([readonly]):not([disabled]),
+.studio-root .studio-immersive .ProseMirror[contenteditable="true"] {
+  cursor: var(--studio-cursor-text, text);
 }
 
 .studio-root .studio-read ::selection {
@@ -803,7 +913,8 @@
   padding: 0;
   border: none;
   border-radius: 999px;
-  overflow: hidden; /* 关键：保证渐变在 999px 圆角下被完美裁剪 */
+  overflow: hidden;
+  /* 关键：保证渐变在 999px 圆角下被完美裁剪 */
   background-color: color-mix(in srgb, var(--studio-text) 6%, transparent);
   /* 渐变 100% × 100% = 填充"全满"，不再是中间一条细线 */
   background-image: linear-gradient(to right,
@@ -848,7 +959,8 @@
   appearance: none;
   width: 20px;
   height: 20px;
-  margin-top: 5px; /* (30 - 20) / 2 = 5px 居中 */
+  margin-top: 5px;
+  /* (30 - 20) / 2 = 5px 居中 */
   border-radius: 999px;
   background: #ffffff;
   border: none;

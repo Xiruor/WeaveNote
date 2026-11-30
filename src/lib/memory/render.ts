@@ -16,8 +16,8 @@ export const KIND_LABELS: Record<MemoryKind, string> = {
   goal: "当前目标",
   skill: "相关技能",
   weakness: "薄弱环节",
-  preference: "学习偏好",
-  habit: "学习习惯",
+  preference: "记录偏好",
+  habit: "记录习惯",
   fact: "背景信息",
 };
 

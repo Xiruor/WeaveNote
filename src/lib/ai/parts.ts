@@ -78,6 +78,10 @@ function safeOutput(part: AnyUIPart): unknown {
   return "output" in part ? (part as { output?: unknown }).output : undefined;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 export function toViewParts(parts: readonly AnyUIPart[]): ViewPart[] {
   const out: ViewPart[] = [];
   for (const part of parts) {
@@ -89,15 +93,28 @@ export function toViewParts(parts: readonly AnyUIPart[]): ViewPart[] {
     if (!isToolUIPart(part) && !isDynamicToolUIPart(part)) continue;
 
     const toolName = getToolName(part);
+    const output = safeOutput(part);
     const view: ViewPart = {
       type: "tool",
       toolName,
       toolCallId: part.toolCallId,
       state: part.state as ToolCallState,
     };
-    const summary = toolUi(toolName).summarize?.(safeInput(part), safeOutput(part));
+    const summary = toolUi(toolName).summarize?.(safeInput(part), output);
     if (summary) view.summary = summary;
-    if (part.state === "output-error") view.errorText = part.errorText;
+    if (part.state === "output-error") {
+      view.errorText = part.errorText;
+    } else if (
+      part.state === "output-available" &&
+      isRecord(output) &&
+      output.success === false
+    ) {
+      // 工具没抛异常、但业务上失败了（safeExecute 统一返回 { success:false }）。
+      // 传输态仍是 output-available，展示时归为失败：图标不能显示成功勾，
+      // 否则「提案生成失败」会伪装成完成，用户对着空正文区找不到 diff。
+      view.state = "output-error";
+      view.errorText = typeof output.error === "string" ? output.error : "执行失败";
+    }
     out.push(view);
   }
   return out;

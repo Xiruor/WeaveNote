@@ -1220,7 +1220,7 @@ export type $MemoryPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
      */
     supersedesId: string | null
     /**
-     * user_statement | user_correction | consolidation | legacy | user_edit
+     * user_statement | user_correction | note | consolidation | legacy | user_edit
      */
     sourceType: string
     sourceConversationId: string | null

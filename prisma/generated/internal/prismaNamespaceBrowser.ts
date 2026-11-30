@@ -67,6 +67,7 @@ export const ModelName = {
   NoteChunk: 'NoteChunk',
   NoteProposal: 'NoteProposal',
   NoteVersion: 'NoteVersion',
+  NoteShare: 'NoteShare',
   Notification: 'Notification',
   TokenUsage: 'TokenUsage',
   Announcement: 'Announcement'
@@ -333,6 +334,18 @@ export const NoteVersionScalarFieldEnum = {
 } as const
 
 export type NoteVersionScalarFieldEnum = (typeof NoteVersionScalarFieldEnum)[keyof typeof NoteVersionScalarFieldEnum]
+
+
+export const NoteShareScalarFieldEnum = {
+  id: 'id',
+  noteId: 'noteId',
+  userId: 'userId',
+  token: 'token',
+  mode: 'mode',
+  createdAt: 'createdAt'
+} as const
+
+export type NoteShareScalarFieldEnum = (typeof NoteShareScalarFieldEnum)[keyof typeof NoteShareScalarFieldEnum]
 
 
 export const NotificationScalarFieldEnum = {

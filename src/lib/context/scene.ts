@@ -9,6 +9,7 @@
 
 import type { MemorySurface } from "@/lib/memory/types";
 import { prisma } from "@/lib/prisma";
+import { toPlainText } from "@/lib/studio/immersive-compat";
 
 export interface SceneContext {
   prompt: string;
@@ -22,8 +23,10 @@ export async function loadSceneContext(input: {
   surface: MemorySurface;
   /** note 场景下为 noteId */
   refId: string | null;
+  /** 写作模式：注入的正文转成纯文本，AI 不会照着 Markdown 原文模仿语法符号 */
+  plainText?: boolean;
 }): Promise<SceneContext> {
-  const { userId, surface, refId } = input;
+  const { userId, surface, refId, plainText } = input;
   if (surface === "note" && refId) {
     const note = await prisma.note.findFirst({
       where: { id: refId, userId },
@@ -31,10 +34,12 @@ export async function loadSceneContext(input: {
     });
     if (!note) return { prompt: "" };
 
+    // 写作模式（纯文字）：先转纯文本再截断，避免模型模仿正文里的 ## / ** 与块间空行
+    const body = plainText ? toPlainText(note.content) : note.content;
     const content =
-      note.content.length > NOTE_CONTENT_MAX_CHARS
-        ? `${note.content.slice(0, NOTE_CONTENT_MAX_CHARS)}\n\n[……笔记过长，正文已截断]`
-        : note.content;
+      body.length > NOTE_CONTENT_MAX_CHARS
+        ? `${body.slice(0, NOTE_CONTENT_MAX_CHARS)}\n\n[……笔记过长，正文已截断]`
+        : body;
 
     return {
       prompt: [

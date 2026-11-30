@@ -21,7 +21,7 @@ export default function RootLayout({
     <html
       lang="zh-CN"
       className="h-full antialiased"
-      // SSR 兜底：先给个默认场景，避免首帧闪白（SceneProvider 挂载后会用 localStorage 值覆盖）
+      // SSR 兜底：先给个默认场景，避免首帧闪白；SceneProvider 挂载后会随机挑一个场景 + 背景图
       data-scene="rain"
       suppressHydrationWarning
     >

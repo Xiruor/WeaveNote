@@ -6,6 +6,7 @@ import {
   useDeferredValue,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -24,6 +25,8 @@ import { Virtuoso, type ListRange, type VirtuosoHandle } from "react-virtuoso";
 import { MarkdownRenderer } from "@/components/ai/markdown-renderer";
 import { InlineDiff, type InlineDiffProps } from "@/components/notes/inline-diff";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ImmersiveEditor } from "./immersive-editor";
+import type { ImmersivePrefs } from "./use-immersive-prefs";
 import { blockIndexForLine, splitMarkdownBlocks } from "@/lib/studio/markdown-blocks";
 import { extractMermaidBlocks } from "@/lib/studio/mermaid-source";
 import { preloadDiagrams, surfaceIsDark } from "@/lib/studio/mermaid-render";
@@ -45,19 +48,34 @@ export interface EditorPaneHandle {
   scrollToHeading: (text: string) => void;
 }
 
-export type EditorPaneMode = "split" | "focus";
+/**
+ * 写作模式：
+ *   markdown  = 左右对照（左 Virtuoso 渲染 / 右 textarea 源码）
+ *   immersive = 全所见即所得（TipTap）
+ */
+export type WritingMode = "markdown" | "immersive";
 
 interface EditorPaneProps {
   value: string;
-  mode: EditorPaneMode;
+  writingMode: WritingMode;
+  /** 专注模式 = 自动只读；默认模式下可编辑 */
+  focusMode: boolean;
   onChange: (markdown: string) => void;
   onSelectionAction: (text: string) => void;
+  /** 宿主只读：笔记本身不可编辑（分享 / 归档态），与 focusMode 一起决定是否挂载 textarea */
   readOnly?: boolean;
   selectionActionEnabled?: boolean;
+  /** 沉浸模式的排版偏好（字体 / 字号 / 行高 / 栏宽 / 打字机） */
+  immersivePrefs: ImmersivePrefs;
   /** 文档标题目录（用于「目录项 → 块」的定位，以及滚动时反查当前章节） */
   headings?: HeadingInfo[];
   /** 阅读面板滚动时，当前章节在 headings 中的下标（无则 null） */
   onActiveHeadingIndexChange?: (index: number | null) => void;
+  /**
+   * 阅读 / 编辑位置的本地记忆 key（按笔记区分）。
+   * 传入后：离开笔记时记住当前滚动位置，下次打开自动恢复。
+   */
+  scrollMemoryKey?: string;
   /**
    * AI 提案内联对照：存在时右栏源码区替换为 diff 视图，
    * 左栏正文渲染「已处置改动」后的草稿（draftContent）。
@@ -125,13 +143,16 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
   function EditorPane(
     {
       value,
-      mode,
       onChange,
       onSelectionAction,
       readOnly = false,
       selectionActionEnabled = true,
+      immersivePrefs,
+      writingMode,
+      focusMode,
       headings = [],
       onActiveHeadingIndexChange,
+      scrollMemoryKey,
       diff,
     },
     ref
@@ -139,6 +160,16 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
     const readRef = useRef<HTMLDivElement>(null);
     const editRef = useRef<HTMLTextAreaElement>(null);
     const virtuosoRef = useRef<VirtuosoHandle>(null);
+    /** 外层容器：用于恢复 / 记录阅读与写作模式的滚动位置 */
+    const scrollRootRef = useRef<HTMLDivElement>(null);
+    /** 已恢复过位置的 key（`笔记id:模式`），保证每种模式只恢复一次 */
+    const scrollRestoredTokenRef = useRef<string | null>(null);
+    /** 恢复窗口内用户主动滚动过 → 放弃后续的补偿滚动，不跟用户抢 */
+    const scrollUserInteractedRef = useRef(false);
+    /** 位置恢复完成前不落盘，避免把初始的 0 覆盖掉上次保存的位置 */
+    const scrollSaveArmedRef = useRef(false);
+    /** 用户最后滚动的是哪一侧：阅读 / 源码 / 写作页，恢复时只还原这一侧 */
+    const lastScrollPaneRef = useRef<"read" | "edit" | "immersive" | null>(null);
     /**
      * 程序化滚动后的静默窗口。
      *
@@ -178,7 +209,11 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
      */
     const deferredValue = useDeferredValue(value);
     const previewSource = diff ? diff.draftContent : deferredValue;
-    const blocks = useMemo(() => splitMarkdownBlocks(previewSource), [previewSource]);
+    // 沉浸模式走 TipTap 整篇渲染，不需要切块；跳过切块省掉每次按键的解析开销
+    const blocks = useMemo(
+      () => (writingMode === "immersive" ? [] : splitMarkdownBlocks(previewSource)),
+      [previewSource, writingMode]
+    );
 
     /**
      * mermaid 预渲染：阅读面板是虚拟列表，不会提前挂载未进入视口的块。
@@ -188,8 +223,8 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
      * 上限 30 张，避免超大笔记在后台吃掉主线程。
      */
     const mermaidSources = useMemo(
-      () => extractMermaidBlocks(previewSource),
-      [previewSource]
+      () => (writingMode === "immersive" ? [] : extractMermaidBlocks(previewSource)),
+      [previewSource, writingMode]
     );
     useEffect(() => {
       if (mermaidSources.length === 0) return;
@@ -214,6 +249,271 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
       () => Math.max(1, value.split("\n").length),
       [value]
     );
+
+    /* ── 阅读 / 编辑位置记忆 ──────────────────────────────────────
+     * 按笔记 + 写作模式区分存储：Markdown 模式记「阅读面板顶部块序号 + 源码
+     * 面板 scrollTop」，写作模式记整页滚动容器的 scrollTop。
+     *
+     * 两个容易踩的点：
+     *  1. 写作模式是挂载后才从本地偏好切过去的，所以「恢复」必须按模式各做一次，
+     *     不能因为 Markdown 模式恢复过就跳过写作模式。
+     *  2. 滚动容器随模式切换而更换 DOM 节点，监听必须在模式变化时重新绑定，
+     *     否则新容器的滚动永远存不下来。
+     */
+    const scrollStorageKey = scrollMemoryKey
+      ? `studio-scroll:v1:${scrollMemoryKey}`
+      : null;
+
+    // 换笔记 / 换写作模式时先关掉落盘，等位置恢复完再打开
+    useEffect(() => {
+      scrollSaveArmedRef.current = false;
+      lastScrollPaneRef.current = null;
+    }, [scrollStorageKey, writingMode]);
+
+    /** 记录当前模式下的滚动位置（传入挂载时抓到的元素，避免卸载时 ref 已指向新 DOM） */
+    const saveScroll = useCallback(
+      (
+        key: string,
+        els: {
+          read: HTMLElement | null;
+          readScroller: HTMLElement | null;
+          edit: HTMLTextAreaElement | null;
+          immersive: HTMLElement | null;
+        },
+        pane: "read" | "edit" | "immersive" | null
+      ) => {
+        const data: {
+          readIndex?: number;
+          readTop?: number;
+          editTop?: number;
+          immersiveTop?: number;
+          pane?: "read" | "edit" | "immersive";
+        } = {};
+        // 已经从 DOM 上移除的节点 scrollTop 会被浏览器归零：
+        // 卸载清理晚于节点移除时（被动 effect），读到 0 会把上次位置冲掉。
+        // 因此只记录仍然挂在文档里的节点。
+        if (els.read?.isConnected) {
+          const viewportTop = els.read.getBoundingClientRect().top;
+          for (const node of els.read.querySelectorAll<HTMLElement>("[data-block-index]")) {
+            if (node.getBoundingClientRect().bottom > viewportTop) {
+              data.readIndex = Number(node.dataset.blockIndex);
+              break;
+            }
+          }
+        }
+        // 块粒度可能很粗（一整篇只有一块），还要存原始 scrollTop 才能还原到块内位置。
+        // Virtuoso 的 scrollerRef 有时比这里的 effect 晚一拍才赋值，所以再按 DOM 兜底查一次
+        const readScroller =
+          els.readScroller ??
+          els.read?.querySelector<HTMLElement>(".studio-scroll") ??
+          null;
+        if (readScroller?.isConnected) data.readTop = Math.round(readScroller.scrollTop);
+        if (els.edit?.isConnected) data.editTop = Math.round(els.edit.scrollTop);
+        if (els.immersive?.isConnected) data.immersiveTop = Math.round(els.immersive.scrollTop);
+        if (pane) data.pane = pane;
+        if (Object.keys(data).length === 0) return;
+        try {
+          // 与已有记录合并：切换模式时各自只更新自己那几个字段，不覆盖另一种模式的位置
+          let previous: Record<string, unknown> = {};
+          try {
+            const raw = window.localStorage.getItem(key);
+            if (raw) previous = JSON.parse(raw) as Record<string, unknown>;
+          } catch {
+            previous = {};
+          }
+          window.localStorage.setItem(key, JSON.stringify({ ...previous, ...data }));
+        } catch {
+          // 隐私模式忽略
+        }
+      },
+      []
+    );
+
+    // 用 layoutEffect：卸载清理发生在 DOM 节点被移除之前，能读到真实 scrollTop
+    useLayoutEffect(() => {
+      const root = scrollRootRef.current;
+      if (!root || !scrollStorageKey) return;
+      // 模式切换时 DOM 会换，钩子在这一帧绑定到的就是当前模式的真实节点
+      const els = {
+        read: readRef.current,
+        readScroller: readScrollerRef.current,
+        edit: editRef.current,
+        immersive: root.querySelector<HTMLElement>(".studio-immersive"),
+      };
+      let timer: number | null = null;
+      const flush = () => {
+        if (timer !== null) {
+          window.clearTimeout(timer);
+          timer = null;
+        }
+        // 恢复完成前不写：StrictMode 的 effect 重放、刚打开就刷新都会把
+        // 「上次位置」覆盖成 0
+        if (!scrollSaveArmedRef.current) return;
+        saveScroll(scrollStorageKey, els, lastScrollPaneRef.current);
+      };
+      const onScroll = (event: Event) => {
+        const target = event.target as Node | null;
+        if (!scrollSaveArmedRef.current) return;
+        // 记录最后滚动的是哪一侧。非用户触发的滚动（脚本赋值 / 左右联动同步）
+        // 只在静默窗之外才算数，避免把「阅读→源码」的联动误判成用户在编辑源码。
+        const inSyncWindow = performance.now() < suppressScrollSyncUntilRef.current;
+        if (event.isTrusted || !inSyncWindow) {
+          if (els.edit && target === els.edit) lastScrollPaneRef.current = "edit";
+          else if (els.immersive && target === els.immersive) lastScrollPaneRef.current = "immersive";
+          else if (els.read && target instanceof Node && els.read.contains(target)) {
+            lastScrollPaneRef.current = "read";
+          }
+        }
+        if (timer !== null) return;
+        timer = window.setTimeout(() => {
+          timer = null;
+          saveScroll(scrollStorageKey, els, lastScrollPaneRef.current);
+        }, 150);
+      };
+      // 真正的「用户想滚动」信号：滚轮 / 触摸 / 按下滚动条 / 键盘翻页 / 输入。
+      // 注意 scroll 事件即使是脚本赋值也会是 isTrusted，不能用来判断用户意图
+      // （新手引导、焦点恢复、滚动锚定都会触发 trusted scroll）。
+      const markUserInput = () => {
+        scrollUserInteractedRef.current = true;
+        scrollSaveArmedRef.current = true;
+      };
+      // 刷新 / 关闭 / 切到后台时立刻落盘：滚动后马上按 F5 也不会丢掉位置
+      const onPageHide = () => flush();
+      const onVisibility = () => {
+        if (document.visibilityState === "hidden") flush();
+      };
+      root.addEventListener("scroll", onScroll, { passive: true, capture: true });
+      const userInputTypes = ["wheel", "pointerdown", "touchstart"] as const;
+      userInputTypes.forEach((type) =>
+        root.addEventListener(type, markUserInput, { passive: true, capture: true })
+      );
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (
+          event.key === "PageDown" ||
+          event.key === "PageUp" ||
+          event.key === "ArrowDown" ||
+          event.key === "ArrowUp" ||
+          event.key === "Home" ||
+          event.key === "End" ||
+          event.key === " "
+        ) {
+          markUserInput();
+        }
+      };
+      window.addEventListener("keydown", onKeyDown, true);
+      // 直接绑到真正的滚动容器上（虚拟列表 scroller / textarea / 写作页），
+      // 不依赖事件冒泡/捕获的路径，换 DOM 结构也不会漏
+      const directTargets = [
+        readScrollerRef.current ?? els.read?.querySelector<HTMLElement>(".studio-scroll") ?? null,
+        els.edit,
+        els.immersive,
+      ].filter((el): el is HTMLElement => Boolean(el));
+      directTargets.forEach((el) => el.addEventListener("scroll", onScroll, { passive: true }));
+      window.addEventListener("pagehide", onPageHide);
+      document.addEventListener("visibilitychange", onVisibility);
+      return () => {
+        root.removeEventListener("scroll", onScroll, { capture: true });
+        userInputTypes.forEach((type) =>
+          root.removeEventListener(type, markUserInput, { capture: true })
+        );
+        window.removeEventListener("keydown", onKeyDown, true);
+        directTargets.forEach((el) => el.removeEventListener("scroll", onScroll));
+        window.removeEventListener("pagehide", onPageHide);
+        document.removeEventListener("visibilitychange", onVisibility);
+        // 卸载 / 切模式前落一次盘
+        flush();
+      };
+    }, [saveScroll, scrollStorageKey, writingMode]);
+
+    useEffect(() => {
+      if (!scrollStorageKey) return;
+      const token = `${scrollStorageKey}:${writingMode}`;
+      if (scrollRestoredTokenRef.current === token) {
+        scrollSaveArmedRef.current = true;
+        return;
+      }
+
+      let saved: {
+        readIndex?: number;
+        readTop?: number;
+        editTop?: number;
+        immersiveTop?: number;
+        pane?: "read" | "edit" | "immersive";
+      } | null = null;
+      try {
+        const raw = window.localStorage.getItem(scrollStorageKey);
+        saved = raw ? JSON.parse(raw) : null;
+      } catch {
+        saved = null;
+      }
+      if (!saved) {
+        scrollRestoredTokenRef.current = token;
+        scrollSaveArmedRef.current = true;
+        return;
+      }
+
+      scrollUserInteractedRef.current = false;
+      const timers: number[] = [];
+      // 只还原用户最后停留的那一侧，避免恢复阅读位置时把源码位置联动带走
+      const savedPane =
+        saved.pane === "read" || saved.pane === "edit" || saved.pane === "immersive"
+          ? saved.pane
+          : null;
+      const restoreRead = savedPane === null || savedPane === "read";
+      const restoreEdit = savedPane === null || savedPane === "edit";
+      const apply = () => {
+        if (scrollUserInteractedRef.current) return;
+        // 恢复期间不触发左右联动，避免阅读侧的位置把源码侧带偏；
+        // 只恢复源码位置时给更长的静默窗，防止阅读面板挂载时的滚动反推源码
+        suppressScrollSyncUntilRef.current =
+          performance.now() + (savedPane === "edit" ? 1500 : 600);
+        if (writingMode === "immersive") {
+          const scroller = scrollRootRef.current?.querySelector<HTMLElement>(".studio-immersive");
+          if (scroller && typeof saved?.immersiveTop === "number") {
+            scroller.scrollTop = saved.immersiveTop;
+          }
+        } else {
+          if (restoreEdit && editRef.current && typeof saved?.editTop === "number") {
+            editRef.current.scrollTop = saved.editTop;
+          }
+          if (!restoreRead) return;
+          if (typeof saved?.readTop === "number") {
+            const scroller =
+              readScrollerRef.current ??
+              readRef.current?.querySelector<HTMLElement>(".studio-scroll") ??
+              null;
+            // 优先还原原始 scrollTop：块粒度粗时按块定位会跳回块首
+            if (scroller) scroller.scrollTop = saved.readTop;
+          } else if (typeof saved?.readIndex === "number" && virtuosoRef.current && blocks.length > 0) {
+            virtuosoRef.current.scrollToIndex({
+              index: Math.min(saved.readIndex, blocks.length - 1),
+              align: "start",
+            });
+          }
+        }
+      };
+
+      // 首帧虚拟列表没测量完、图片/Mermaid 后加载、新手引导/焦点恢复都可能
+      // 在稍晚的时候改动滚动位置。这里在 4s 内多次校准；只有滚轮 / 触摸 /
+      // 键盘翻页这类真实用户输入才会让它停手。
+      apply();
+      const retries = [120, 420, 900, 1400, 2600, 4000];
+      retries.forEach((delay) => {
+        timers.push(
+          window.setTimeout(() => {
+            apply();
+            if (delay === 1400) {
+              scrollRestoredTokenRef.current = token;
+              scrollSaveArmedRef.current = true;
+            }
+          }, delay)
+        );
+      });
+
+      return () => {
+        timers.forEach((t) => window.clearTimeout(t));
+      };
+    }, [scrollStorageKey, writingMode, blocks.length]);
 
     /** 每个标题落在哪一块（目录跳转 / 滚动反查章节都用它） */
     const headingBlockIndex = useMemo(
@@ -294,16 +594,18 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
     useEffect(() => {
       function handleKeyDown(event: KeyboardEvent) {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+          // TipTap 模式没有 Virtuoso 阅读面板，搜索高亮无处可画，交回浏览器原生查找
+          if (writingMode === "immersive") return;
           event.preventDefault();
           // 高亮画在阅读面板上：原文被收起时先恢复预览，否则搜索不可见
-          if (!readOnly && mode === "split") setPreviewHidden(false);
+          if (!readOnly && !focusMode) setPreviewHidden(false);
           setSearchOpen(true);
           requestAnimationFrame(() => searchInputRef.current?.select());
         }
       }
       window.addEventListener("keydown", handleKeyDown);
       return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [mode, readOnly]);
+    }, [readOnly, writingMode]);
 
     /** 跳到第 globalIndex 次命中：先滚到它所在的块，再在该块 DOM 里贴高亮 */
     const scrollToMatch = useCallback(
@@ -367,6 +669,10 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
     /* ── 目录联动 ──────────────────────────────────────────────────
      * 阅读面板滚动时反查「视口顶部所在的块 → 该块之前最后一个标题」，
      * 上报给顶层的目录面板做高亮。这是优化前没有的能力（原来只有点击高亮）。
+     *
+     * 不能只用 range.startIndex 做二分：一个块里可能有好几个标题（短小节会被
+     * 合并到同一块），块粒度会让高亮落在块内最后一个标题上——表现就是刚打开
+     * 笔记却高亮到后面某一节。这里改为量已渲染标题的真实位置，块内也能精确到节。
      */
     const lastReportedHeadingRef = useRef<number | null>(null);
     const headingRafRef = useRef<number | null>(null);
@@ -374,22 +680,69 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
 
     const reportActiveHeading = useCallback(() => {
       headingRafRef.current = null;
-      const range = rangeRef.current;
-      if (!range || headingBlockIndex.length === 0) return;
-      // 最后一个「所在块不晚于视口首块」的标题
-      let lo = 0;
-      let hi = headingBlockIndex.length - 1;
-      let found = -1;
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        if (headingBlockIndex[mid] <= range.startIndex) {
-          found = mid;
-          lo = mid + 1;
-        } else {
-          hi = mid - 1;
+      if (headingBlockIndex.length === 0) return;
+
+      const root = readRef.current;
+      const scroller =
+        readScrollerRef.current ??
+        root?.querySelector<HTMLElement>(".studio-scroll") ??
+        null;
+      // 与页面顶部留出一点距离，避免刚滚到标题上沿就提前切换
+      const threshold = 120;
+      let currentBlock = rangeRef.current?.startIndex ?? 0;
+
+      // 1) 找出阈值线所在的块（Virtuoso 的 startIndex 含上方缓冲，不能直接用）
+      let measured = false;
+      if (root && scroller) {
+        const scrollerTop = scroller.getBoundingClientRect().top;
+        let bestTop = -Infinity;
+        root.querySelectorAll<HTMLElement>("[data-block-index]").forEach((el) => {
+          const top = el.getBoundingClientRect().top - scrollerTop;
+          if (top <= threshold && top > bestTop) {
+            bestTop = top;
+            currentBlock = Number(el.dataset.blockIndex);
+          }
+        });
+        measured = bestTop !== -Infinity;
+      }
+
+      // 2) 当前块里可能包含多个标题：取阈值线上方最后一个
+      let next: number | null = null;
+      if (measured && root && scroller) {
+        const host = root.querySelector<HTMLElement>(
+          `[data-block-index="${currentBlock}"]`
+        );
+        const firstHeading = headingBlockIndex.indexOf(currentBlock);
+        if (host && firstHeading >= 0) {
+          const scrollerTop = scroller.getBoundingClientRect().top;
+          host.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6").forEach((el, offset) => {
+            if (el.getBoundingClientRect().top - scrollerTop <= threshold) {
+              next = firstHeading + offset;
+            }
+          });
         }
       }
-      const next = found >= 0 ? found : null;
+
+      // 3) 当前块还没滚到任何标题 → 回退到更早块里最后一个标题
+      if (next === null) {
+        let lo = 0;
+        let hi = headingBlockIndex.length - 1;
+        let found = -1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (headingBlockIndex[mid] < currentBlock) {
+            found = mid;
+            lo = mid + 1;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        next = found >= 0 ? found : null;
+      }
+
+      // 夹紧到合法范围，防止块内标题数量与提取结果不一致时越界
+      if (next !== null) next = Math.min(next, headingBlockIndex.length - 1);
+
       if (next !== lastReportedHeadingRef.current) {
         lastReportedHeadingRef.current = next;
         onActiveHeadingIndexChange?.(next);
@@ -406,6 +759,23 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
       },
       [reportActiveHeading, scheduleHighlight]
     );
+
+    // 块内滚动（跨节但没换块）不会触发 rangeChanged，这里补一个滚动监听
+    useEffect(() => {
+      const scroller =
+        readScrollerRef.current ??
+        readRef.current?.querySelector<HTMLElement>(".studio-scroll") ??
+        null;
+      if (!scroller) return;
+      const onScroll = () => {
+        if (headingRafRef.current !== null) return;
+        headingRafRef.current = requestAnimationFrame(reportActiveHeading);
+      };
+      scroller.addEventListener("scroll", onScroll, { passive: true });
+      return () => {
+        scroller.removeEventListener("scroll", onScroll);
+      };
+    }, [reportActiveHeading, writingMode, readOnly, previewHidden]);
 
     useEffect(() => {
       return () => {
@@ -484,7 +854,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
 
     /** 阅读 → 编辑：找第一个与视口相交的已渲染块，按块内偏移换算成源码行 */
     const syncFromRead = useCallback(() => {
-      if (readOnly || mode !== "split") return;
+      if (readOnly || focusMode || writingMode !== "markdown") return;
       // 原文收起时阅读面板不可见，不能由它反向驱动源码位置
       if (previewHidden) return;
       if (performance.now() < wheelUntilRef.current) return;
@@ -521,7 +891,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
         line * lineHeight,
         Math.max(0, edit.scrollHeight - edit.clientHeight)
       );
-    }, [blocks, mode, previewHidden, readOnly, suppressScrollSync, totalSourceLines]);
+    }, [blocks, focusMode, previewHidden, readOnly, suppressScrollSync, totalSourceLines, writingMode]);
 
     const scrollReadToSourceLine = useCallback(
       (line: number, intraRatio: number) => {
@@ -556,7 +926,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
     );
 
     useEffect(() => {
-      if (readOnly || mode !== "split") return;
+      if (readOnly || focusMode || writingMode !== "markdown") return;
       const read = readRef.current;
       if (!read) return;
       let raf: number | null = null;
@@ -578,7 +948,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
         read.removeEventListener("wheel", markWheel, { capture: true });
         if (raf !== null) cancelAnimationFrame(raf);
       };
-    }, [markWheel, mode, readOnly, syncFromRead]);
+    }, [markWheel, focusMode, readOnly, syncFromRead, writingMode]);
 
     /** 编辑 → 阅读：按文本框顶部对应的源码行定位到阅读块 */
     const syncFromEdit = useCallback(
@@ -721,13 +1091,56 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
       }
     }
 
+    // 沉浸创作：整块交给 TipTap，阅读 / 源码两栏都不挂载
+    if (writingMode === "immersive") {
+      const editor = (
+        <ImmersiveEditor
+          value={value}
+          onChange={onChange}
+          prefs={immersivePrefs}
+          // 专注态（以及宿主只读）下不可编辑
+          readOnly={readOnly || focusMode}
+          plainText
+        />
+      );
+      const pageStyle = { maxWidth: `calc(${immersivePrefs.measure}rem + 4rem)` };
+      return (
+        // studio-stage-inset：写作模式下按两侧浮层面板宽度内缩，正文在两者之间居中
+        // 专注态也贴顶：顶栏是浮层，不再为它留一条顶部横条
+        <div ref={scrollRootRef} className="studio-stage-inset absolute inset-x-0 top-0 bottom-0 flex justify-center">
+          {focusMode ? (
+            <>
+              {/* 专注态：纸张只做「不滚动」的背景层，滚动层铺满整个舞台，
+                  滚动条因此贴在窗口最右侧，和 Markdown 专注态一致；
+                  正文列仍由 .studio-immersive-inner 居中，位置与纸张对齐 */}
+              <div
+                aria-hidden
+                className="studio-page studio-page-backdrop w-full"
+                style={pageStyle}
+              />
+              <div className="studio-focus-scroll relative h-full w-full">{editor}</div>
+            </>
+          ) : (
+            /* 一页纸：正文列独立底色，两侧露出书桌底色；设置 / AI 面板浮层覆盖在两侧 */
+            <div className="studio-page h-full w-full" style={pageStyle}>
+              {editor}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div
-        className="absolute inset-0 grid transition-[grid-template-columns] duration-300 ease-in-out"
+        ref={scrollRootRef}
+        className={`absolute inset-x-0 bottom-0 grid transition-[grid-template-columns] duration-300 ease-in-out ${
+          // 专注模式顶栏浮层化，正文从顶栏下方开始（底色依旧铺满整块，不出现异色横条）
+          focusMode ? "top-14" : "top-0"
+        }`}
         style={{
           gridTemplateColumns: diff
             ? "minmax(0,1fr) minmax(0,1fr)"
-            : !readOnly && mode === "split"
+            : !readOnly && !focusMode && writingMode === "markdown"
               ? previewHidden
                 ? "0fr minmax(0,1fr)"
                 : "minmax(0,1fr) minmax(0,1fr)"
@@ -776,8 +1189,10 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                 onChange={(e) => onChange(e.target.value)}
                 onScroll={syncFromEdit}
                 onWheel={markWheel}
+                // 专注模式只读：两种写作模式下都无法编辑文本
+                readOnly={focusMode}
                 spellCheck={false}
-                placeholder="点击这里开始记录…"
+                placeholder="从这里开始记录，支持Mermaid和Markdown语法"
                 style={{
                   paddingLeft: "max(2rem, calc((100% - 48rem) / 2 + 2rem))",
                   paddingRight: "max(2rem, calc((100% - 48rem) / 2 + 2rem))",
@@ -790,7 +1205,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
         </div>
 
         {/* 原文显隐开关：固定在编辑区右上角（避开居中的拖拽把手） */}
-        {!diff && !readOnly && mode === "split" && !searchOpen && (
+        {!diff && !readOnly && !focusMode && writingMode === "markdown" && !searchOpen && (
           <Tooltip>
             <TooltipTrigger
               render={
@@ -868,7 +1283,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
               className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-foreground/10"
             >
               <ChatCircleText className="size-3.5" />
-              问 AI
+              问织宝
             </button>
           </div>
         )}

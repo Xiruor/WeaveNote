@@ -1,12 +1,74 @@
 "use client";
 
+import { Check, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { formatMessageTime } from "@/lib/datetime";
 import { MarkdownRenderer } from "@/components/ai/markdown-renderer";
-import { ToolCallBox, type ToolViewPart } from "@/components/ai/tool-call-box";
+import {
+  ToolCallBox,
+  isToolFailed,
+  isToolRunning,
+  toolStepText,
+  type ToolViewPart,
+} from "@/components/ai/tool-call-box";
+import { toolUi } from "@/lib/tools/tool-ui";
 import { ThinkingStatus } from "@/components/ui/zhibao";
 import type { ViewPart } from "@/lib/ai/parts";
 import type { ChatMessage } from "@/types";
+
+/**
+ * 工具步骤的轻量内联样式（笔记侧栏用）。
+ *
+ * ToolCallBox 是给智能体页的深色场景写的（白字 + 折叠卡片），直接搬到会跟随
+ * 主题变化的笔记面板里，在浅色主题下会看不清。这里改用 muted-foreground 等
+ * 主题令牌，把每一次工具调用铺成一行「正在检索笔记… / 生成修改提案」，
+ * 让用户实时看到 AI 正在做什么。
+ *
+ * 笔记助手面向普通用户，步骤里只保留动作名：摘要（可能是模型写的英文工具名、
+ * 查询词）和错误原文（可能是接口报错）都不展示；内部记账类步骤（更新会话状态、
+ * 回忆长期记忆）直接隐藏，避免出现看不懂的专业术语。
+ */
+const HIDDEN_INLINE_STEPS = new Set(["updateAgentState", "getMyMemories"]);
+
+function ToolStepList({ parts }: { parts: ToolViewPart[] }) {
+  const visible = parts.filter((part) => !HIDDEN_INLINE_STEPS.has(part.toolName));
+  if (visible.length === 0) return null;
+
+  return (
+    <ol className="space-y-1">
+      {visible.map((part, index) => {
+        const failed = isToolFailed(part.state);
+        const running = isToolRunning(part.state);
+        return (
+          <li
+            key={part.toolCallId || index}
+            className={cn(
+              "flex items-center gap-1.5 text-[11.5px] leading-relaxed",
+              failed ? "text-red-400/80" : "text-muted-foreground"
+            )}
+          >
+            {running ? (
+              <CircleNotch className="size-3 shrink-0 animate-spin" />
+            ) : failed ? (
+              <WarningCircle className="size-3 shrink-0" weight="fill" />
+            ) : (
+              <Check className="size-3 shrink-0" weight="bold" />
+            )}
+            <span
+              className={cn(
+                "shrink-0",
+                !running && !failed && "opacity-75",
+                toolUi(part.toolName).kind === "write" && !failed && "text-foreground/80"
+              )}
+            >
+              {failed ? `${toolUi(part.toolName).label}失败` : toolStepText(part)}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 /**
  * 助手回复的正文。
@@ -24,12 +86,24 @@ import type { ChatMessage } from "@/types";
  * [text, tool]，框就被挤到文字下面——生成过程中来回跳，看起来就是窗口抽搐。
  * 位置固定后，框只会在「第一次出现」时把正文下推一次。
  */
-function MessageParts({ parts }: { parts: readonly ViewPart[] }) {
+function MessageParts({
+  parts,
+  toolStyle,
+}: {
+  parts: readonly ViewPart[];
+  toolStyle: "cards" | "inline";
+}) {
   const toolParts = parts.filter((part): part is ToolViewPart => part.type === "tool");
 
   return (
     <div className="space-y-2">
-      {toolParts.length > 0 ? <ToolCallBox parts={toolParts} /> : null}
+      {toolParts.length > 0 ? (
+        toolStyle === "inline" ? (
+          <ToolStepList parts={toolParts} />
+        ) : (
+          <ToolCallBox parts={toolParts} />
+        )
+      ) : null}
       {parts.map((part, index) =>
         part.type === "text" ? (
           <MarkdownRenderer key={`t${index}`} content={part.text} />
@@ -42,10 +116,13 @@ function MessageParts({ parts }: { parts: readonly ViewPart[] }) {
 export function MessageBubble({
   message,
   streaming = false,
+  toolStyle = "cards",
 }: {
   message: ChatMessage;
   /** 这条消息正在流式生成中（由 useChat 的 status 推出） */
   streaming?: boolean;
+  /** 工具步骤的展示样式：智能体页用卡片，笔记侧栏用单行步骤 */
+  toolStyle?: "cards" | "inline";
 }) {
   const isUser = message.role === "user";
   const hasParts = !isUser && (message.parts?.length ?? 0) > 0;
@@ -73,7 +150,7 @@ export function MessageBubble({
         {isUser ? (
           <p className="whitespace-pre-wrap">{message.content}</p>
         ) : hasParts ? (
-          <MessageParts parts={message.parts!} />
+          <MessageParts parts={message.parts!} toolStyle={toolStyle} />
         ) : message.content ? (
           <MarkdownRenderer content={message.content} />
         ) : null}
