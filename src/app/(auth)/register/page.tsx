@@ -4,11 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { useScene } from "@/context/scene-context";
 import { Sparkle, ArrowRight } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { applyScene } = useScene();
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -52,6 +54,8 @@ export default function RegisterPage() {
         toast.error(translateError(result.error.message || ""));
       } else {
         toast.success("注册成功！欢迎加入织念 WeaveNote。");
+        // 新用户进入主页时的默认背景：雪日 snow-02（先锁好场景再跳转，避免随机到别的图）
+        applyScene("snow", "/backgrounds/snow/snow-02.webp");
         router.push("/notes");
       }
     } catch {

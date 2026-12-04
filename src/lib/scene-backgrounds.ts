@@ -9,10 +9,7 @@ import type { SceneType } from "./scene-meta";
 export const SCENE_BACKGROUNDS: Record<SceneType, readonly string[]> = {
   rain: [
     "/backgrounds/rain/rain-01.webp",
-    "/backgrounds/rain/rain-02.webp",
     "/backgrounds/rain/rain-03.webp",
-    "/backgrounds/rain/rain-04.webp",
-    "/backgrounds/rain/rain-05.webp",
   ],
   snow: [
     "/backgrounds/snow/snow-01.webp",

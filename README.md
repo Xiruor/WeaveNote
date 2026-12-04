@@ -166,7 +166,7 @@ npm run check    # 一次跑完：类型检查 + ESLint + 单测
 | `DATABASE_URL` | PostgreSQL 连接串 |
 | `AGNES_API_KEY` / `DASHSCOPE_API_KEY` | AI 对话 API Key（OpenAI 兼容；模型池优先读 `AGNES_*`，`DASHSCOPE_*` 兼容旧配置）|
 | `AGNES_BASE_URL` / `DASHSCOPE_BASE_URL` | 对话 API 地址（默认 `https://api.agnes-ai.cn/v1` 中国站）|
-| `DASHSCOPE_MODEL` | 对话模型（默认 `agnes-2.5-flash`）|
+| `DASHSCOPE_MODEL` | 对话模型（默认 `agnes-3.0-flash`）|
 | `EMBEDDING_API_KEY` / `MODEL` / `BASE_URL` | 向量模型（默认阿里百炼）|
 | `AI_TOKEN_LIMIT` | 每用户每日 token 上限（0 = 不限，默认 1000000；只统计 workspace / note 两个交互式 AI 场景）|
 | `BETTER_AUTH_SECRET` | 会话签名密钥（`openssl rand -base64 32`）|

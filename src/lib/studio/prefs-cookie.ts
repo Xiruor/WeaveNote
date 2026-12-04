@@ -37,9 +37,20 @@ export interface StudioThemeValue {
   background: string | null;
 }
 
+/** 单篇笔记的全部界面偏好：主题、写作/专注模式、两侧面板开合都按笔记独立记 */
+export interface StudioNotePrefs {
+  theme?: StudioThemeValue;
+  writing?: StudioWritingMode;
+  focus?: boolean;
+  /** 左侧设置 / 目录面板是否展开 */
+  outline?: boolean;
+  /** 右侧 AI 对话面板是否展开 */
+  ai?: boolean;
+}
+
 export interface StudioPrefsCookie {
-  /** 各篇笔记上次使用的主题（插入顺序 = 最近使用顺序） */
-  notes?: Record<string, StudioThemeValue>;
+  /** 各篇笔记的上次偏好（插入顺序 = 最近使用顺序） */
+  notes?: Record<string, StudioNotePrefs>;
   /** 最近一次选择的主题（新笔记 / 没有笔记记录时沿用） */
   global?: StudioThemeValue;
   /** 专注模式 */
@@ -63,6 +74,24 @@ function parseTheme(value: unknown): StudioThemeValue | undefined {
   return { preset: obj.preset as StudioPreset, opacity, background };
 }
 
+/** 单篇笔记偏好：兼容旧格式（整条就是一个主题对象） */
+function parseNotePrefs(value: unknown): StudioNotePrefs | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const obj = value as Record<string, unknown>;
+  if ("preset" in obj) {
+    const theme = parseTheme(obj);
+    return theme ? { theme } : undefined;
+  }
+  const next: StudioNotePrefs = {};
+  const theme = parseTheme(obj.theme);
+  if (theme) next.theme = theme;
+  if (obj.writing === "markdown" || obj.writing === "immersive") next.writing = obj.writing;
+  if (typeof obj.focus === "boolean") next.focus = obj.focus;
+  if (typeof obj.outline === "boolean") next.outline = obj.outline;
+  if (typeof obj.ai === "boolean") next.ai = obj.ai;
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
 /** cookie 里的值不可信：逐项校验，坏的字段直接丢弃 */
 export function parseStudioPrefsCookie(raw: string | null | undefined): StudioPrefsCookie {
   if (!raw) return {};
@@ -70,11 +99,11 @@ export function parseStudioPrefsCookie(raw: string | null | undefined): StudioPr
     const obj = JSON.parse(raw) as Record<string, unknown>;
     const next: StudioPrefsCookie = {};
     if (obj.notes && typeof obj.notes === "object") {
-      const notes: Record<string, StudioThemeValue> = {};
+      const notes: Record<string, StudioNotePrefs> = {};
       for (const [id, value] of Object.entries(obj.notes as Record<string, unknown>)) {
         if (!id) continue;
-        const theme = parseTheme(value);
-        if (theme) notes[id] = theme;
+        const prefs = parseNotePrefs(value);
+        if (prefs) notes[id] = prefs;
       }
       if (Object.keys(notes).length > 0) next.notes = notes;
     }
@@ -88,12 +117,12 @@ export function parseStudioPrefsCookie(raw: string | null | undefined): StudioPr
   }
 }
 
-/** 服务端用：当前笔记应使用的主题（笔记维度优先，其次全局最近主题） */
-export function resolveStudioTheme(
+/** 服务端用：当前笔记的全部偏好（没有记录时为空对象，回落到全局值） */
+export function resolveStudioNotePrefs(
   prefs: StudioPrefsCookie,
   noteId: string
-): StudioThemeValue | undefined {
-  return prefs.notes?.[noteId] ?? prefs.global;
+): StudioNotePrefs {
+  return prefs.notes?.[noteId] ?? {};
 }
 
 export function readStudioPrefsCookie(): StudioPrefsCookie {
@@ -120,16 +149,28 @@ export function writeStudioPrefsCookie(patch: Partial<StudioPrefsCookie>): void 
   }
 }
 
-/** 记下某篇笔记的主题（最近使用的最多保留 MAX_NOTES 篇） */
-export function writeStudioNoteTheme(noteId: string, theme: StudioThemeValue): void {
-  if (typeof document === "undefined") return;
-  const notes: Record<string, StudioThemeValue> = { ...(readStudioPrefsCookie().notes ?? {}) };
+/**
+ * 增量更新某篇笔记的偏好（主题 / 模式 / 面板各写各的，互不覆盖）。
+ * 插入顺序即「最近使用」顺序，最多保留 MAX_NOTES 篇。
+ */
+export function writeStudioNotePrefs(
+  noteId: string,
+  patch: Partial<StudioNotePrefs>
+): void {
+  if (typeof document === "undefined" || !noteId) return;
+  const notes: Record<string, StudioNotePrefs> = { ...(readStudioPrefsCookie().notes ?? {}) };
+  const current = notes[noteId] ?? {};
   // 重新插入到末尾，让「最近使用」的顺序正确
   delete notes[noteId];
-  notes[noteId] = theme;
+  notes[noteId] = { ...current, ...patch };
   const ids = Object.keys(notes);
   for (const id of ids.slice(0, Math.max(0, ids.length - MAX_NOTES))) {
     delete notes[id];
   }
   writeStudioPrefsCookie({ notes });
+}
+
+/** 记下某篇笔记的主题 */
+export function writeStudioNoteTheme(noteId: string, theme: StudioThemeValue): void {
+  writeStudioNotePrefs(noteId, { theme });
 }

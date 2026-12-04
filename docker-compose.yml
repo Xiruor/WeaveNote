@@ -35,7 +35,7 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-summer_checkin_dev}@postgres:5432/summer_checkin
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY}
-      DASHSCOPE_MODEL: ${DASHSCOPE_MODEL:-agnes-2.5-flash}
+      DASHSCOPE_MODEL: ${DASHSCOPE_MODEL:-agnes-3.0-flash}
       DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://api.agnes-ai.cn/v1}
       # embedding 的模型与 baseURL 由 src/lib/model-pool.ts 硬编码（EMBEDDING_CHAIN
       # 固定为 text-embedding-v4 → v3，均 1024 维），不通过环境变量配置。

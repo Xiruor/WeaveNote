@@ -842,8 +842,8 @@
   border-radius: 999px;
   background-color: color-mix(in srgb, var(--studio-base) 42%, transparent);
   background-image: linear-gradient(to right,
-      var(--studio-opacity-fill, var(--studio-heading)) 0%,
-      var(--studio-opacity-fill, var(--studio-heading)) var(--val, 30%),
+      var(--primary) 0%,
+      var(--primary) var(--val, 30%),
       color-mix(in srgb, var(--studio-text) 22%, transparent) var(--val, 30%),
       color-mix(in srgb, var(--studio-text) 22%, transparent) 100%);
   background-size: calc(100% - 18px) 5px;
@@ -867,8 +867,8 @@
   height: 16px;
   border-radius: 999px;
   background: var(--studio-opacity-thumb, #fff);
-  border: 2px solid color-mix(in srgb, var(--studio-opacity-fill, var(--studio-heading)) 70%, #fff);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 0 0 2px color-mix(in srgb, var(--studio-opacity-fill, var(--studio-heading)) 18%, transparent);
+  border: 2px solid color-mix(in srgb, var(--primary) 70%, #fff);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
   cursor: pointer;
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
@@ -889,24 +889,101 @@
   height: 16px;
   border-radius: 999px;
   background: var(--studio-opacity-thumb, #fff);
-  border: 2px solid color-mix(in srgb, var(--studio-opacity-fill, var(--studio-heading)) 70%, #fff);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 0 0 2px color-mix(in srgb, var(--studio-opacity-fill, var(--studio-heading)) 18%, transparent);
+  border: 2px solid color-mix(in srgb, var(--primary) 70%, #fff);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
   cursor: pointer;
 }
 
 .studio-root .studio-opacity-range:hover {
-  border-color: color-mix(in srgb, var(--studio-opacity-fill, var(--studio-heading)) 58%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 58%, transparent);
   background-color: color-mix(in srgb, var(--studio-base) 54%, transparent);
 }
 
 .studio-root .studio-opacity-range:focus-visible {
-  border-color: var(--studio-opacity-fill, var(--studio-heading));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--studio-opacity-fill, var(--studio-heading)) 22%, transparent);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
-/* 暖云：包裹式胶囊滑条，填充撑满全高 30px，与下拉按钮高度对齐 */
+/* ── 下拉弹窗内的紧凑滑条：高度 20px 胶囊、宽度约一半、复用主题已有 --studio-link 颜色
+   使用 [data-preset] 把 compact 类的特异性提到和主题特定的 [data-preset] 选择器同级或更高，
+   避免被暖云主滑条的同特异性规则覆盖 ── */
+.studio-root .studio-opacity-range.studio-opacity-range-compact,
+.studio-root[data-preset].studio-root .studio-opacity-range.studio-opacity-range-compact {
+  width: 160px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--studio-text) 6%, transparent);
+  background-image: linear-gradient(to right,
+      var(--primary) 0%,
+      var(--primary) var(--val, 30%),
+      transparent var(--val, 30%),
+      transparent 100%);
+  background-size: 100% 100%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12);
+}
+
+.studio-root[data-preset].studio-root .studio-opacity-range.studio-opacity-range-compact::-webkit-slider-runnable-track {
+  height: 20px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.studio-root[data-preset].studio-root .studio-opacity-range.studio-opacity-range-compact::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  background: #ffffff;
+  border: none;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42), 0 0 0 1px color-mix(in srgb, var(--primary) 55%, transparent);
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+
+.studio-root[data-preset].studio-root .studio-opacity-range.studio-opacity-range-compact::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.studio-root[data-preset].studio-root .studio-opacity-range.studio-opacity-range-compact::-moz-range-track {
+  height: 20px;
+  border-radius: 999px;
+  background: transparent;
+  border: none;
+}
+
+.studio-root[data-preset].studio-root .studio-opacity-range.studio-opacity-range-compact::-moz-range-progress {
+  height: 20px;
+  border-radius: 999px 0 0 999px;
+  background: var(--primary);
+}
+
+.studio-root[data-preset].studio-root .studio-opacity-range.studio-opacity-range-compact::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42), 0 0 0 1px color-mix(in srgb, var(--primary) 55%, transparent);
+  cursor: pointer;
+}
+
+/* ── 三种场景主题统一复用 --primary 作为填充色，和 Markdown/专注/目录按钮一致 ── */
+.studio-root[data-preset="dark-rain"] .studio-opacity-range {
+  --studio-opacity-fill: var(--primary);
+}
+.studio-root[data-preset="light-snow"] .studio-opacity-range {
+  --studio-opacity-fill: var(--primary);
+}
+
+/* 暖云主滑条：复用 --primary 填充，宽度 116px、高度 30px */
 .studio-root[data-preset="khaki-cloud"] .studio-opacity-range {
-  --studio-opacity-fill: #e0d4b8;
+  --studio-opacity-fill: var(--primary);
   --studio-opacity-thumb: #ffffff;
   width: 116px;
   height: 30px;
@@ -914,9 +991,7 @@
   border: none;
   border-radius: 999px;
   overflow: hidden;
-  /* 关键：保证渐变在 999px 圆角下被完美裁剪 */
   background-color: color-mix(in srgb, var(--studio-text) 6%, transparent);
-  /* 渐变 100% × 100% = 填充"全满"，不再是中间一条细线 */
   background-image: linear-gradient(to right,
       var(--studio-opacity-fill) 0%,
       var(--studio-opacity-fill) var(--val, 30%),
@@ -940,33 +1015,30 @@
 
 .studio-root[data-preset="khaki-cloud"] .studio-opacity-range:focus-visible {
   box-shadow:
-    0 0 0 3px rgba(234, 217, 180, 0.22),
+    0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent),
     inset 0 1px 0 rgba(255, 250, 235, 0.08),
     inset 0 -1px 0 rgba(0, 0, 0, 0.15),
     0 3px 10px rgba(8, 7, 5, 0.24);
 }
 
-/* Webkit：track 透明不可见，可见填充完全由 input 的 background 渐变承担 */
 .studio-root[data-preset="khaki-cloud"] .studio-opacity-range::-webkit-slider-runnable-track {
   height: 30px;
   border-radius: 999px;
   background: transparent;
 }
 
-/* thumb 尺寸 20px，通过 margin-top: 5px 使其在 30px 高的胶囊中垂直居中 */
 .studio-root[data-preset="khaki-cloud"] .studio-opacity-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 20px;
   height: 20px;
   margin-top: 5px;
-  /* (30 - 20) / 2 = 5px 居中 */
   border-radius: 999px;
   background: #ffffff;
   border: none;
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(224, 212, 184, 0.55);
+    0 0 0 1px color-mix(in srgb, var(--primary) 55%, transparent);
   cursor: pointer;
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
@@ -975,11 +1047,10 @@
   transform: scale(1.15);
   box-shadow:
     0 3px 9px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(224, 212, 184, 0.75),
-    0 0 12px rgba(224, 212, 184, 0.35);
+    0 0 0 1px color-mix(in srgb, var(--primary) 75%, transparent),
+    0 0 12px color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
-/* Firefox */
 .studio-root[data-preset="khaki-cloud"] .studio-opacity-range::-moz-range-track {
   height: 30px;
   border-radius: 999px;
@@ -987,7 +1058,6 @@
   border: none;
 }
 
-/* Firefox 原生支持上下两段填充色，再覆盖一层保证一致 */
 .studio-root[data-preset="khaki-cloud"] .studio-opacity-range::-moz-range-progress {
   height: 30px;
   border-radius: 999px 0 0 999px;
@@ -1002,7 +1072,7 @@
   border: none;
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(224, 212, 184, 0.55);
+    0 0 0 1px color-mix(in srgb, var(--primary) 55%, transparent);
   cursor: pointer;
 }
 

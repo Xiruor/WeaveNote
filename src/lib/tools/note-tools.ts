@@ -23,6 +23,9 @@ import { contentHash } from "@/lib/notes/index-note";
 import { completionsWithFallback } from "@/lib/model-pool";
 import { safeExecute } from "./utils";
 import { toPlainText } from "@/lib/studio/immersive-compat";
+import { makeSnippet } from "@/lib/notes/snippet";
+import { revalidateTag } from "next/cache";
+import { NOTES_LIST_TAG } from "@/lib/notes/list-cache";
 
 /** 单次 readNote 返回的正文上限（与 scene.ts 的注入上限一致） */
 const READ_MAX_CHARS = 12000;
@@ -270,18 +273,25 @@ export function createNoteTools(userId: string, opts: NoteToolsOptions = {}) {
           validFolderId = folder.id;
         }
 
+        const finalContent = content
+          ? opts.plainText
+            ? toPlainText(content)
+            : content
+          : "";
         const note = await prisma.note.create({
           data: {
             userId,
             title: title.trim(),
             // 写作模式兜底：模型偶尔仍会模仿笔记里的 Markdown，落库前统一转纯文本
-            content: content ? (opts.plainText ? toPlainText(content) : content) : "",
+            content: finalContent,
+            snippet: makeSnippet(finalContent),
             folderId: validFolderId,
           },
           select: { id: true, title: true },
         });
 
         console.log(`[createNote] user=${userId} note=${note.id} "${note.title}"`);
+        revalidateTag(NOTES_LIST_TAG, "max");
         return {
           success: true as const,
           noteId: note.id,

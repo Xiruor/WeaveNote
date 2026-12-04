@@ -30,6 +30,7 @@ export type NoteShareMinAggregateOutputType = {
   userId: string | null
   token: string | null
   mode: string | null
+  theme: string | null
   createdAt: Date | null
 }
 
@@ -39,6 +40,7 @@ export type NoteShareMaxAggregateOutputType = {
   userId: string | null
   token: string | null
   mode: string | null
+  theme: string | null
   createdAt: Date | null
 }
 
@@ -48,6 +50,7 @@ export type NoteShareCountAggregateOutputType = {
   userId: number
   token: number
   mode: number
+  theme: number
   createdAt: number
   _all: number
 }
@@ -59,6 +62,7 @@ export type NoteShareMinAggregateInputType = {
   userId?: true
   token?: true
   mode?: true
+  theme?: true
   createdAt?: true
 }
 
@@ -68,6 +72,7 @@ export type NoteShareMaxAggregateInputType = {
   userId?: true
   token?: true
   mode?: true
+  theme?: true
   createdAt?: true
 }
 
@@ -77,6 +82,7 @@ export type NoteShareCountAggregateInputType = {
   userId?: true
   token?: true
   mode?: true
+  theme?: true
   createdAt?: true
   _all?: true
 }
@@ -159,6 +165,7 @@ export type NoteShareGroupByOutputType = {
   userId: string
   token: string
   mode: string
+  theme: string | null
   createdAt: Date
   _count: NoteShareCountAggregateOutputType | null
   _min: NoteShareMinAggregateOutputType | null
@@ -189,6 +196,7 @@ export type NoteShareWhereInput = {
   userId?: Prisma.StringFilter<"NoteShare"> | string
   token?: Prisma.StringFilter<"NoteShare"> | string
   mode?: Prisma.StringFilter<"NoteShare"> | string
+  theme?: Prisma.StringNullableFilter<"NoteShare"> | string | null
   createdAt?: Prisma.DateTimeFilter<"NoteShare"> | Date | string
   note?: Prisma.XOR<Prisma.NoteScalarRelationFilter, Prisma.NoteWhereInput>
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -200,6 +208,7 @@ export type NoteShareOrderByWithRelationInput = {
   userId?: Prisma.SortOrder
   token?: Prisma.SortOrder
   mode?: Prisma.SortOrder
+  theme?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   note?: Prisma.NoteOrderByWithRelationInput
   user?: Prisma.UserOrderByWithRelationInput
@@ -214,6 +223,7 @@ export type NoteShareWhereUniqueInput = Prisma.AtLeast<{
   noteId?: Prisma.StringFilter<"NoteShare"> | string
   userId?: Prisma.StringFilter<"NoteShare"> | string
   mode?: Prisma.StringFilter<"NoteShare"> | string
+  theme?: Prisma.StringNullableFilter<"NoteShare"> | string | null
   createdAt?: Prisma.DateTimeFilter<"NoteShare"> | Date | string
   note?: Prisma.XOR<Prisma.NoteScalarRelationFilter, Prisma.NoteWhereInput>
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -225,6 +235,7 @@ export type NoteShareOrderByWithAggregationInput = {
   userId?: Prisma.SortOrder
   token?: Prisma.SortOrder
   mode?: Prisma.SortOrder
+  theme?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.NoteShareCountOrderByAggregateInput
   _max?: Prisma.NoteShareMaxOrderByAggregateInput
@@ -240,6 +251,7 @@ export type NoteShareScalarWhereWithAggregatesInput = {
   userId?: Prisma.StringWithAggregatesFilter<"NoteShare"> | string
   token?: Prisma.StringWithAggregatesFilter<"NoteShare"> | string
   mode?: Prisma.StringWithAggregatesFilter<"NoteShare"> | string
+  theme?: Prisma.StringNullableWithAggregatesFilter<"NoteShare"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"NoteShare"> | Date | string
 }
 
@@ -247,6 +259,7 @@ export type NoteShareCreateInput = {
   id?: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
   note: Prisma.NoteCreateNestedOneWithoutSharesInput
   user: Prisma.UserCreateNestedOneWithoutNoteSharesInput
@@ -258,6 +271,7 @@ export type NoteShareUncheckedCreateInput = {
   userId: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
 }
 
@@ -265,6 +279,7 @@ export type NoteShareUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NoteUpdateOneRequiredWithoutSharesNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutNoteSharesNestedInput
@@ -276,6 +291,7 @@ export type NoteShareUncheckedUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -285,6 +301,7 @@ export type NoteShareCreateManyInput = {
   userId: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
 }
 
@@ -292,6 +309,7 @@ export type NoteShareUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -301,6 +319,7 @@ export type NoteShareUncheckedUpdateManyInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -320,6 +339,7 @@ export type NoteShareCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   token?: Prisma.SortOrder
   mode?: Prisma.SortOrder
+  theme?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -329,6 +349,7 @@ export type NoteShareMaxOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   token?: Prisma.SortOrder
   mode?: Prisma.SortOrder
+  theme?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -338,6 +359,7 @@ export type NoteShareMinOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   token?: Prisma.SortOrder
   mode?: Prisma.SortOrder
+  theme?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -429,6 +451,7 @@ export type NoteShareCreateWithoutUserInput = {
   id?: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
   note: Prisma.NoteCreateNestedOneWithoutSharesInput
 }
@@ -438,6 +461,7 @@ export type NoteShareUncheckedCreateWithoutUserInput = {
   noteId: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
 }
 
@@ -476,6 +500,7 @@ export type NoteShareScalarWhereInput = {
   userId?: Prisma.StringFilter<"NoteShare"> | string
   token?: Prisma.StringFilter<"NoteShare"> | string
   mode?: Prisma.StringFilter<"NoteShare"> | string
+  theme?: Prisma.StringNullableFilter<"NoteShare"> | string | null
   createdAt?: Prisma.DateTimeFilter<"NoteShare"> | Date | string
 }
 
@@ -483,6 +508,7 @@ export type NoteShareCreateWithoutNoteInput = {
   id?: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutNoteSharesInput
 }
@@ -492,6 +518,7 @@ export type NoteShareUncheckedCreateWithoutNoteInput = {
   userId: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
 }
 
@@ -526,6 +553,7 @@ export type NoteShareCreateManyUserInput = {
   noteId: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
 }
 
@@ -533,6 +561,7 @@ export type NoteShareUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NoteUpdateOneRequiredWithoutSharesNestedInput
 }
@@ -542,6 +571,7 @@ export type NoteShareUncheckedUpdateWithoutUserInput = {
   noteId?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -550,6 +580,7 @@ export type NoteShareUncheckedUpdateManyWithoutUserInput = {
   noteId?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -558,6 +589,7 @@ export type NoteShareCreateManyNoteInput = {
   userId: string
   token: string
   mode?: string
+  theme?: string | null
   createdAt?: Date | string
 }
 
@@ -565,6 +597,7 @@ export type NoteShareUpdateWithoutNoteInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutNoteSharesNestedInput
 }
@@ -574,6 +607,7 @@ export type NoteShareUncheckedUpdateWithoutNoteInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -582,6 +616,7 @@ export type NoteShareUncheckedUpdateManyWithoutNoteInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   token?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
+  theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -593,6 +628,7 @@ export type NoteShareSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   userId?: boolean
   token?: boolean
   mode?: boolean
+  theme?: boolean
   createdAt?: boolean
   note?: boolean | Prisma.NoteDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -604,6 +640,7 @@ export type NoteShareSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
   userId?: boolean
   token?: boolean
   mode?: boolean
+  theme?: boolean
   createdAt?: boolean
   note?: boolean | Prisma.NoteDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -615,6 +652,7 @@ export type NoteShareSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
   userId?: boolean
   token?: boolean
   mode?: boolean
+  theme?: boolean
   createdAt?: boolean
   note?: boolean | Prisma.NoteDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -626,10 +664,11 @@ export type NoteShareSelectScalar = {
   userId?: boolean
   token?: boolean
   mode?: boolean
+  theme?: boolean
   createdAt?: boolean
 }
 
-export type NoteShareOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "noteId" | "userId" | "token" | "mode" | "createdAt", ExtArgs["result"]["noteShare"]>
+export type NoteShareOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "noteId" | "userId" | "token" | "mode" | "theme" | "createdAt", ExtArgs["result"]["noteShare"]>
 export type NoteShareInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   note?: boolean | Prisma.NoteDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -658,6 +697,10 @@ export type $NoteSharePayload<ExtArgs extends runtime.Types.Extensions.InternalA
      * 分享时的写作模式：markdown（预览排版）| immersive（沉浸写作排版）
      */
     mode: string
+    /**
+     * 分享时的主题快照（JSON：preset / opacity / background），公开页按此渲染，不随笔记变化
+     */
+    theme: string | null
     createdAt: Date
   }, ExtArgs["result"]["noteShare"]>
   composites: {}
@@ -1089,6 +1132,7 @@ export interface NoteShareFieldRefs {
   readonly userId: Prisma.FieldRef<"NoteShare", 'String'>
   readonly token: Prisma.FieldRef<"NoteShare", 'String'>
   readonly mode: Prisma.FieldRef<"NoteShare", 'String'>
+  readonly theme: Prisma.FieldRef<"NoteShare", 'String'>
   readonly createdAt: Prisma.FieldRef<"NoteShare", 'DateTime'>
 }
     

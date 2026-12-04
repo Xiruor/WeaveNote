@@ -133,19 +133,60 @@ let initializedVarsSnap = "";
 /** mermaid.render 的 id 会落到 DOM 上，必须每次唯一，否则并发渲染会互相覆盖 */
 let renderSeq = 0;
 
+/**
+ * 解析 #rgb / #rrggbb / rgb() / rgba() 的亮度（0–255）；解析不了返回 null。
+ * 只看 RGB，忽略 alpha——这里判断的是「色板深浅」，不是叠加后的实际颜色。
+ */
+function luminanceOf(color: string): number | null {
+  const value = color.trim();
+  if (!value) return null;
+
+  let r: number;
+  let g: number;
+  let b: number;
+  const hex = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const digits =
+      hex[1].length === 3
+        ? hex[1]
+            .split("")
+            .map((char) => char + char)
+            .join("")
+        : hex[1];
+    r = parseInt(digits.slice(0, 2), 16);
+    g = parseInt(digits.slice(2, 4), 16);
+    b = parseInt(digits.slice(4, 6), 16);
+  } else {
+    const rgb = value.match(/rgba?\(([^)]+)\)/);
+    if (!rgb) return null;
+    const [rr, gg, bb] = rgb[1].split(",").map((part) => Number(part.trim()));
+    if ([rr, gg, bb].some((part) => Number.isNaN(part))) return null;
+    r = rr;
+    g = gg;
+    b = bb;
+  }
+
+  return (r * 299 + g * 587 + b * 114) / 1000;
+}
+
 /** 从容器往上找第一个不透明背景，用亮度判断深浅（工作台 preset 与站点主题是两套） */
 export function surfaceIsDark(start: HTMLElement): boolean {
+  // 优先读工作台色板：场景预设是「照片 + 半透明遮罩」，祖先链上没有任何不透明
+  // 背景色，采样 backgroundColor 会一路穿到 body，按站点主题误判成浅色——
+  // 结果深色画布上渲染出浅色节点，文字又继承工作台的浅色，浅底浅字看不清。
+  const vars = getComputedStyle(start);
+  const palette = luminanceOf(vars.getPropertyValue("--studio-base"));
+  if (palette !== null) return palette < 128;
+
   let node: HTMLElement | null = start;
   while (node) {
-    const match = getComputedStyle(node).backgroundColor.match(
-      /rgba?\(([^)]+)\)/
-    );
+    const color = getComputedStyle(node).backgroundColor;
+    const match = color.match(/rgba?\(([^)]+)\)/);
     if (match) {
-      const [r, g, b, a = "1"] = match[1].split(",").map((part) => part.trim());
-      if (Number(a) > 0.5) {
-        return (
-          (Number(r) * 299 + Number(g) * 587 + Number(b) * 114) / 1000 < 128
-        );
+      const [, , , alpha = "1"] = match[1].split(",").map((part) => part.trim());
+      if (Number(alpha) > 0.5) {
+        const lum = luminanceOf(color);
+        if (lum !== null) return lum < 128;
       }
     }
     node = node.parentElement;

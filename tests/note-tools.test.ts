@@ -18,6 +18,9 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
+// 工具层创建笔记后会 revalidateTag；单测里没有 Next 请求上下文，直接打桩
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
+
 import { createNoteTools } from "@/lib/tools/note-tools";
 import { contentHash } from "@/lib/notes/index-note";
 
@@ -127,7 +130,13 @@ describe("createNote", () => {
     const result = await exec(createNote, { title: "  新笔记  ", content: "正文" });
 
     expect(mocks.noteCreate).toHaveBeenCalledWith({
-      data: { userId: "u1", title: "新笔记", content: "正文", folderId: null },
+      data: {
+        userId: "u1",
+        title: "新笔记",
+        content: "正文",
+        snippet: "正文",
+        folderId: null,
+      },
       select: { id: true, title: true },
     });
     expect(result).toEqual({

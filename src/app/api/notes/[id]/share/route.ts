@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
-import { generateShareToken, normalizeShareMode } from "@/lib/notes/share";
+import {
+  generateShareToken,
+  normalizeShareMode,
+  normalizeShareTheme,
+  parseStoredShareTheme,
+} from "@/lib/notes/share";
 
 // /api/notes/[id]/share
 //   GET    当前分享状态（未分享返回 null）
@@ -35,10 +40,14 @@ export async function GET(
     const share = await prisma.noteShare.findFirst({
       where: { noteId: id, userId: user.id },
       orderBy: { createdAt: "desc" },
-      select: { token: true, mode: true, createdAt: true },
+      select: { token: true, mode: true, theme: true, createdAt: true },
     });
 
-    return NextResponse.json({ share: share ?? null });
+    return NextResponse.json({
+      share: share
+        ? { ...share, theme: parseStoredShareTheme(share.theme) }
+        : null,
+    });
   } catch (error) {
     console.error("Get note share error:", error);
     return NextResponse.json(
@@ -66,24 +75,35 @@ export async function POST(
 
     const body = await request.json().catch(() => ({}));
     const mode = normalizeShareMode(body.mode);
+    const theme = normalizeShareTheme(body.theme);
+    // 没带主题（老客户端 / 读取时）就不动已存的快照，避免把主题冲成空
+    const themeJson = theme ? JSON.stringify(theme) : undefined;
 
     const existing = await prisma.noteShare.findFirst({
       where: { noteId: id, userId: user.id },
       orderBy: { createdAt: "desc" },
-      select: { id: true, token: true, mode: true, createdAt: true },
+      select: { id: true, token: true, mode: true, theme: true, createdAt: true },
     });
     if (existing) {
-      // 已有链接时同步排版模式（笔记换了写作模式，重新打开弹窗即刷新分享页样式）
-      if (existing.mode !== mode) {
+      // 已有链接时刷新排版与主题快照（重新打开弹窗分享 = 按当前样式重新快照）
+      const nextTheme = themeJson ?? existing.theme;
+      if (existing.mode !== mode || existing.theme !== nextTheme) {
         const updated = await prisma.noteShare.update({
           where: { id: existing.id },
-          data: { mode },
-          select: { token: true, mode: true, createdAt: true },
+          data: { mode, ...(themeJson ? { theme: themeJson } : {}) },
+          select: { token: true, mode: true, theme: true, createdAt: true },
         });
-        return NextResponse.json({ share: updated });
+        return NextResponse.json({
+          share: { ...updated, theme: parseStoredShareTheme(updated.theme) },
+        });
       }
       return NextResponse.json({
-        share: { token: existing.token, mode: existing.mode, createdAt: existing.createdAt },
+        share: {
+          token: existing.token,
+          mode: existing.mode,
+          theme: parseStoredShareTheme(existing.theme),
+          createdAt: existing.createdAt,
+        },
       });
     }
 
@@ -93,11 +113,14 @@ export async function POST(
         userId: user.id,
         token: generateShareToken(),
         mode,
+        ...(themeJson ? { theme: themeJson } : {}),
       },
-      select: { token: true, mode: true, createdAt: true },
+      select: { token: true, mode: true, theme: true, createdAt: true },
     });
 
-    return NextResponse.json({ share });
+    return NextResponse.json({
+      share: { ...share, theme: parseStoredShareTheme(share.theme) },
+    });
   } catch (error) {
     console.error("Create note share error:", error);
     return NextResponse.json(

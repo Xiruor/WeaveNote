@@ -33,12 +33,18 @@
 
 /* 书卷体 / 无衬线体两种手感 */
 .studio-immersive[data-ie-font="serif"] .ProseMirror {
-  font-family: "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun",
+  font-family:
+    "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun",
     "Times New Roman", Georgia, serif;
 }
 
 .studio-immersive[data-ie-font="sans"] .ProseMirror {
-  font-family: var(--app-font-sans, "Microsoft YaHei", "PingFang SC", sans-serif);
+  font-family: var(
+    --app-font-sans,
+    "Microsoft YaHei",
+    "PingFang SC",
+    sans-serif
+  );
 }
 
 .studio-immersive .ProseMirror ::selection {
@@ -48,6 +54,10 @@
 /* ── 段落：小说式首行缩进 ─────────────────────────────────────── */
 .studio-immersive .ProseMirror p {
   margin: 0.55em 0;
+  /* MarkdownRenderer 给段落挂了 Tailwind 的 leading-relaxed（行高 1.625）和 mb-4，
+     这两个单类选择器会直接命中 <p>，盖掉正文根节点继承下来的行高。
+     这里显式继承，分享页才能和编辑器一样按 2.2 排版。 */
+  line-height: inherit;
   text-indent: 2em;
 }
 
@@ -98,7 +108,7 @@
 }
 
 /* 首个标题不额外撑开顶部留白 */
-.studio-immersive .ProseMirror> :first-child {
+.studio-immersive .ProseMirror > :first-child {
   margin-top: 0;
 }
 
@@ -186,12 +196,12 @@
   gap: 0.5em;
 }
 
-.studio-immersive .ProseMirror ul[data-type="taskList"] li>label {
+.studio-immersive .ProseMirror ul[data-type="taskList"] li > label {
   flex: 0 0 auto;
   margin-top: 0.55em;
 }
 
-.studio-immersive .ProseMirror ul[data-type="taskList"] li>div {
+.studio-immersive .ProseMirror ul[data-type="taskList"] li > div {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -286,99 +296,23 @@
 }
 
 /* ────────────────────────────────────────────────────────────────
-   只读分享页 · 写作模式排版
-   沉浸编辑器的规则挂在 .ProseMirror 上；分享页渲染的是 MarkdownRenderer
-   产出的普通 HTML，这里复用同一套字号 / 行高 / 首行缩进，保证观感一致。
+   只读分享页 · 写作模式
+   分享页不再维护另一套排版：SharedNoteReader 直接复刻编辑器的
+   .studio-immersive → .studio-immersive-inner → .ProseMirror 结构，
+   上面这份规则原样生效，字号 / 行高 / 缩进 / 栏宽与编辑器完全一致。
+   这里只补两处只在分享页需要的小差异。
    ──────────────────────────────────────────────────────────────── */
-.studio-immersive-read {
-  max-width: 54rem;
-  margin: 0 auto;
-  color: var(--studio-text, #e6e6e6);
-  font-size: 19px;
-  line-height: 2;
-  letter-spacing: 0.01em;
-  overflow-wrap: break-word;
-  word-break: break-word;
-}
 
-.studio-immersive-read p {
-  margin: 0.55em 0;
-  text-indent: 2em;
-}
-
-.studio-immersive-read h1,
-.studio-immersive-read h2,
-.studio-immersive-read h3,
-.studio-immersive-read h4,
-.studio-immersive-read h5,
-.studio-immersive-read h6 {
-  margin: 1.8em 0 0.8em;
-  text-indent: 0;
-  color: var(--studio-heading, #ffffff);
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: 0.01em;
-}
-
-/* MarkdownRenderer 给 h1/h2 的内联下划线在写作模式里不需要 */
-.studio-immersive-read h1,
-.studio-immersive-read h2 {
-  padding-bottom: 0 !important;
-  border-bottom: none !important;
-}
-
-.studio-immersive-read h1 {
-  font-size: 1.65em;
-}
-
-.studio-immersive-read h2 {
-  font-size: 1.4em;
-}
-
-.studio-immersive-read h3 {
-  font-size: 1.2em;
-}
-
-.studio-immersive-read h4,
-.studio-immersive-read h5,
-.studio-immersive-read h6 {
-  font-size: 1.05em;
-}
-
-.studio-immersive-read> :first-child {
-  margin-top: 0;
-}
-
-.studio-immersive-read strong {
-  font-weight: 700;
-  color: var(--studio-heading, #ffffff);
-}
-
-.studio-immersive-read ul,
-.studio-immersive-read ol {
-  margin: 0.6em 0;
-  padding-left: 1.6em;
-}
-
-.studio-immersive-read li {
-  margin: 0.25em 0;
-}
-
-.studio-immersive-read li p {
-  margin: 0;
-  text-indent: 0;
-}
-
-.studio-immersive-read img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  margin: 1.2em auto;
-  border-radius: 0.6rem;
+/* 分享页由外层正文列（max-w 54rem + px-8）统一提供栏宽与内边距，
+   这里清空编辑器内层的 54rem / 2rem / 45vh，避免内边距叠成双份、文字被压窄。
+   纵向 45vh 是编辑器打字机滚动专用，分享页也不需要。 */
+.studio-share-immersive .studio-immersive-inner {
+  max-width: none;
+  padding: 0;
 }
 
 /* 分享页目录跳转：给粘性页头留出空间 */
 .studio-read :is(h1, h2, h3, h4, h5, h6),
-.studio-immersive-read :is(h1, h2, h3, h4, h5, h6) {
+.studio-immersive :is(h1, h2, h3, h4, h5, h6) {
   scroll-margin-top: 5.5rem;
 }

@@ -18,11 +18,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { sharePath, type ShareMode } from "@/lib/notes/share";
+import {
+  sharePath,
+  type ShareMode,
+  type ShareTheme,
+} from "@/lib/notes/share";
 
 interface ShareInfo {
   token: string;
   mode: ShareMode;
+  /** 分享时的主题快照；老分享为 null */
+  theme: ShareTheme | null;
   createdAt: string;
 }
 
@@ -30,6 +36,8 @@ interface NoteShareDialogProps {
   noteId: string;
   /** 当前写作模式：分享页按此排版（写作 / Markdown 预览） */
   mode: ShareMode;
+  /** 当前主题：分享时写入快照，之后笔记改主题不影响已分享页面 */
+  theme?: ShareTheme;
   open: boolean;
   onClose: () => void;
 }
@@ -39,6 +47,7 @@ interface NoteShareDialogProps {
 export function NoteShareDialog({
   noteId,
   mode,
+  theme,
   open,
   onClose,
 }: NoteShareDialogProps) {
@@ -55,7 +64,7 @@ export function NoteShareDialog({
         const res = await fetch(`/api/notes/${noteId}/share`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode }),
+          body: JSON.stringify(theme ? { mode, theme } : { mode }),
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -69,7 +78,7 @@ export function NoteShareDialog({
         if (!silent) setBusy(false);
       }
     },
-    [noteId, mode]
+    [noteId, mode, theme]
   );
 
   const load = useCallback(async () => {
@@ -83,14 +92,19 @@ export function NoteShareDialog({
       }
       const info = (body.share ?? null) as ShareInfo | null;
       setShare(info);
-      // 笔记换了写作模式后重新打开弹窗：静默同步分享页排版
-      if (info && info.mode !== mode) void createShare(true);
+      // 重新打开弹窗时若排版 / 主题已变，静默刷新这份快照
+      const themeChanged =
+        Boolean(theme) &&
+        (info?.theme?.preset !== theme?.preset ||
+          info?.theme?.opacity !== theme?.opacity ||
+          (info?.theme?.background ?? null) !== (theme?.background ?? null));
+      if (info && (info.mode !== mode || themeChanged)) void createShare(true);
     } catch {
       toast.error("网络错误，读取分享状态失败");
     } finally {
       setLoading(false);
     }
-  }, [noteId, mode, createShare]);
+  }, [noteId, mode, theme, createShare]);
 
   useEffect(() => {
     if (!open) return;

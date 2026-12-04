@@ -2138,6 +2138,7 @@ export const NoteScalarFieldEnum = {
   folderId: 'folderId',
   title: 'title',
   content: 'content',
+  snippet: 'snippet',
   pinned: 'pinned',
   indexHash: 'indexHash',
   createdAt: 'createdAt',
@@ -2195,6 +2196,7 @@ export const NoteShareScalarFieldEnum = {
   userId: 'userId',
   token: 'token',
   mode: 'mode',
+  theme: 'theme',
   createdAt: 'createdAt'
 } as const
 

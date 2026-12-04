@@ -53,7 +53,7 @@ import {
 import { extractHeadings } from "@/lib/studio/outline";
 import { SCENE_BACKGROUNDS } from "@/lib/scene-backgrounds";
 import { useStudioTheme, type StudioPreset, type CSSVarStyle } from "./use-studio-theme";
-import { writeStudioPrefsCookie, type StudioThemeValue } from "@/lib/studio/prefs-cookie";
+import { writeStudioNotePrefs, type StudioThemeValue } from "@/lib/studio/prefs-cookie";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import AccordionGallery, { type GalleryItem } from "./accordion-gallery";
 import type { BgGalleryItem } from "./bg-accordion-gallery";
@@ -163,16 +163,23 @@ export interface MarkdownStudioProps {
   initialTheme?: StudioThemeValue;
   /** 专注模式：true = 隐藏 AI、目录、顶栏（鼠标贴顶或 Alt 唤出）；默认 false = 显示全部 */
   defaultFocusMode?: boolean;
-  /** 首次进入时隐藏左侧设置/目录与右侧 AI 面板（新建笔记走写作专注态时用） */
-  defaultPanelsHidden?: boolean;
-  /** 首次进入时强制展开设置/目录与 AI 面板，无视上次记忆（新建笔记用） */
-  defaultPanelsOpen?: boolean;
+  /** 这篇笔记上次的设置/目录面板开合；undefined = 没有记录，默认展开 */
+  defaultOutlineOpen?: boolean;
+  /** 这篇笔记上次的 AI 面板开合；undefined = 没有记录，默认展开 */
+  defaultAiOpen?: boolean;
+  /**
+   * 是否把宿主指定的初始写作/专注模式写进全局「上次选择」。
+   * 默认笔记这类固定入口传 false，避免它们反过来改掉其他笔记的默认模式。
+   */
+  persistInitialMode?: boolean;
   /** 宿主追加到顶栏右侧的自定义按钮（如笔记历史） */
   headerActions?: ReactNode;
   /** 宿主挂载在 studio-root 内的浮层（继承当前主题 CSS 变量，如历史版本抽屉） */
   overlay?: ReactNode;
   /** 写作模式变化时通知宿主（分享时按该模式记录排版） */
   onWritingModeChange?: (mode: WritingMode) => void;
+  /** 主题变化时通知宿主（分享时按该主题做快照） */
+  onThemeChange?: (theme: StudioThemeValue) => void;
 }
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -181,11 +188,6 @@ type PanelKey = "outline" | "editor" | "ai";
 const SAVE_DEBOUNCE_MS = 1200;
 const AI_PANEL_WIDTH = 380;
 const AI_PANEL_EXPANDED_WIDTH = 640;
-const FOCUS_STATE_KEY = "studio-focus-mode:v1";
-const WRITING_STATE_KEY = "studio-writing-mode:v1";
-const OUTLINE_OPEN_KEY = "studio-outline-open:v1";
-const AI_OPEN_KEY = "studio-ai-open:v1";
-
 const WRITING_OPTIONS: {
   value: WritingMode;
   label: string;
@@ -195,43 +197,6 @@ const WRITING_OPTIONS: {
   { value: "markdown", label: "Markdown", hint: "左右对照，源码 + 渲染", icon: Code },
   { value: "immersive", label: "写作", hint: "全所见即所得创作", icon: Feather },
 ];
-
-/** 存储里的模式值不可信，逐项校验 */
-function readStoredWritingMode(): WritingMode | null {
-  try {
-    const saved = window.localStorage.getItem(WRITING_STATE_KEY);
-    if (saved === "markdown" || saved === "immersive") return saved;
-  } catch {
-    // 隐私模式
-  }
-  return null;
-}
-function readStoredFocusMode(): boolean | null {
-  try {
-    const saved = window.localStorage.getItem(FOCUS_STATE_KEY);
-    if (saved === "1" || saved === "0") return saved === "1";
-  } catch {
-    // 隐私模式
-  }
-  return null;
-}
-/** 目录（写作模式下的设置面板）/ AI 面板的展开状态 */
-function readStoredToggle(key: string): boolean | null {
-  try {
-    const saved = window.localStorage.getItem(key);
-    if (saved === "1" || saved === "0") return saved === "1";
-  } catch {
-    // 隐私模式
-  }
-  return null;
-}
-function writeStoredToggle(key: string, value: boolean) {
-  try {
-    window.localStorage.setItem(key, value ? "1" : "0");
-  } catch {
-    // 隐私模式忽略
-  }
-}
 
 export function MarkdownStudio({
   document,
@@ -249,11 +214,13 @@ export function MarkdownStudio({
   defaultWritingMode,
   initialTheme,
   defaultFocusMode,
-  defaultPanelsHidden = false,
-  defaultPanelsOpen = false,
+  defaultOutlineOpen,
+  defaultAiOpen,
+  persistInitialMode = true,
   headerActions,
   overlay,
   onWritingModeChange,
+  onThemeChange,
 }: MarkdownStudioProps) {
   const aiEnabled = !readOnly && Boolean(ai);
   const router = useRouter();
@@ -267,18 +234,19 @@ export function MarkdownStudio({
     return defaultWritingMode ?? (readOnly ? "markdown" : "markdown");
   });
   const [focusMode, setFocusMode] = useState<boolean>(defaultFocusMode ?? readOnly);
-  const [outlineOpen, setOutlineOpen] = useState(
-    () => defaultPanelsOpen || !defaultPanelsHidden
-  );
-  const [aiOpen, setAiOpen] = useState(
-    () => aiEnabled && (defaultPanelsOpen || !defaultPanelsHidden)
-  );
+  // 面板开合按笔记独立：宿主传入该笔记上次的状态，没有记录时默认展开
+  const [outlineOpen, setOutlineOpen] = useState(() => defaultOutlineOpen ?? true);
+  const [aiOpen, setAiOpen] = useState(() => aiEnabled && (defaultAiOpen ?? true));
   const [aiExpanded, setAiExpanded] = useState(false);
   const { prefs: immersivePrefs, update: updateImmersivePrefs, reset: resetImmersivePrefs } =
     useImmersivePrefs();
   /** 沉浸模式下顶栏默认收起，鼠标移到顶部 / 按 Alt 才浮出 */
   const [headerRevealed, setHeaderRevealed] = useState(false);
+  /** 主题下拉弹窗是否打开（用于专注模式保持顶栏可见） */
+  const [presetDropdownOpen, setPresetDropdownOpen] = useState(false);
   const [typographyOpen, setTypographyOpen] = useState(false);
+  /** 顶栏强制保持可见：下拉弹窗 / 排版设置任一打开时为 true */
+  const headerForceOpen = presetDropdownOpen || typographyOpen;
   const typographyRef = useRef<HTMLDivElement | null>(null);
   const writingModeRef = useRef(writingMode);
   const focusModeRef = useRef(focusMode);
@@ -306,6 +274,14 @@ export function MarkdownStudio({
     opacityMax,
     opacityLabel,
   } = useStudioTheme(document.id, initialTheme);
+  // 主题变化时通知宿主：分享弹窗按当前主题做快照
+  useEffect(() => {
+    onThemeChange?.({
+      preset: studioPreset,
+      opacity: studioOpacity,
+      background: bgSrc,
+    });
+  }, [studioPreset, studioOpacity, bgSrc, onThemeChange]);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   /* 移动端 Popover 点击外部自动关闭 */
@@ -575,17 +551,10 @@ export function MarkdownStudio({
       setWritingMode(next);
       setTypographyOpen(false);
       setHeaderRevealed(false);
-      if (!readOnly) {
-        try {
-          window.localStorage.setItem(WRITING_STATE_KEY, next);
-        } catch {
-          // 隐私模式忽略
-        }
-        // 镜像到 cookie：下次进笔记由服务端直接渲染成这个模式，不先出 Markdown 再切
-        writeStudioPrefsCookie({ writing: next });
-      }
+      // 按笔记记录：下次进这篇笔记由服务端直接渲染成这个模式，不先出 Markdown 再切
+      if (!readOnly) writeStudioNotePrefs(document.id, { writing: next });
     },
-    [readOnly]
+    [document.id, readOnly]
   );
 
   /** 专注模式：true = 隐藏 AI / 目录 / 顶栏；false = 全部显示。 */
@@ -596,33 +565,26 @@ export function MarkdownStudio({
       focusModeRef.current = target;
       setFocusMode(target);
       setHeaderRevealed(false);
-      if (!readOnly) {
-        try {
-          window.localStorage.setItem(FOCUS_STATE_KEY, target ? "1" : "0");
-        } catch {
-          // 隐私模式忽略
-        }
-        // 镜像到 cookie：专注模式下服务端首帧就不画顶栏，避免「先出现再收起」
-        writeStudioPrefsCookie({ focus: target });
-      }
+      // 按笔记记录：专注模式下服务端首帧就不画顶栏，避免「先出现再收起」
+      if (!readOnly) writeStudioNotePrefs(document.id, { focus: target });
     },
-    [readOnly]
+    [document.id, readOnly]
   );
-  /** 目录 / 设置面板展开状态：切换时写入本地，下次进入笔记沿用 */
+  /** 目录 / 设置面板展开状态：按笔记记录，下次进入这篇笔记沿用 */
   const setOutlineOpenPersisted = useCallback(
     (next: boolean) => {
       setOutlineOpen(next);
-      if (!readOnly) writeStoredToggle(OUTLINE_OPEN_KEY, next);
+      if (!readOnly) writeStudioNotePrefs(document.id, { outline: next });
     },
-    [readOnly]
+    [document.id, readOnly]
   );
-  /** AI 对话面板展开状态：与目录面板一样按用户上次选择恢复 */
+  /** AI 对话面板展开状态：与目录面板一样按笔记记录 */
   const setAiOpenPersisted = useCallback(
     (next: boolean) => {
       setAiOpen(next);
-      if (!readOnly) writeStoredToggle(AI_OPEN_KEY, next);
+      if (!readOnly) writeStudioNotePrefs(document.id, { ai: next });
     },
-    [readOnly]
+    [document.id, readOnly]
   );
   // 目录高亮：阅读面板滚动时由 EditorPane 上报当前章节，点击目录时这里先行设置
   const [activeHeadingIndex, setActiveHeadingIndex] = useState<number | null>(null);
@@ -690,40 +652,19 @@ export function MarkdownStudio({
 
   /* ── 写作模式 / 专注模式：记住上次选择 + 快捷键 + 专注态行为 ──────── */
 
-  // 记住上次选择（深链 ?writing=immersive / ?focus=1 或宿主指定时优先）
+  // 深链/宿主指定的初始模式也要落到这篇笔记名下：新建笔记走 ?writing=immersive&focus=0 时，
+  // 只改内存状态的话，退出后从笔记库再进来会回落到全局默认（Markdown）。
+  const initialModeRef = useRef({ writing: writingMode, focus: focusMode });
   useEffect(() => {
-    if (defaultWritingMode || readOnly) return;
-    const stored = readStoredWritingMode();
-    if (!stored) return;
-    if (
-      stored === "immersive" &&
-      (contentRef.current.length > IMMERSIVE_MAX_CHARS ||
-        findIncompatibleSyntax(contentRef.current))
-    ) {
-      return;
+    if (readOnly || !persistInitialMode) return;
+    const { writing, focus } = initialModeRef.current;
+    const patch: { writing?: WritingMode; focus?: boolean } = {};
+    if (defaultWritingMode) patch.writing = writing;
+    if (defaultFocusMode !== undefined) patch.focus = focus;
+    if (patch.writing !== undefined || patch.focus !== undefined) {
+      writeStudioNotePrefs(document.id, patch);
     }
-    switchWritingMode(stored);
-  }, [defaultWritingMode, readOnly, switchWritingMode]);
-
-  useEffect(() => {
-    if (defaultFocusMode !== undefined || readOnly) return;
-    const stored = readStoredFocusMode();
-    if (stored === null) return;
-    toggleFocusMode(stored);
-  }, [defaultFocusMode, readOnly, toggleFocusMode]);
-
-  // 目录（设置）/ AI 面板：沿用上次展开状态；新建笔记按宿主指定强制展开/收起
-  useLayoutEffect(() => {
-    if (defaultPanelsHidden || defaultPanelsOpen || readOnly) return;
-    const stored = readStoredToggle(OUTLINE_OPEN_KEY);
-    if (stored !== null) setOutlineOpen(stored);
-  }, [defaultPanelsHidden, defaultPanelsOpen, readOnly]);
-
-  useLayoutEffect(() => {
-    if (defaultPanelsHidden || defaultPanelsOpen || readOnly || !aiEnabled) return;
-    const stored = readStoredToggle(AI_OPEN_KEY);
-    if (stored !== null) setAiOpen(stored);
-  }, [defaultPanelsHidden, defaultPanelsOpen, readOnly, aiEnabled]);
+  }, [document.id, defaultWritingMode, defaultFocusMode, persistInitialMode, readOnly]);
 
   // Alt + 1/2 切换写作模式（Markdown / 写作），Alt + 3 切换专注模式。
   // 同时支持 Ctrl/⌘ 但浏览器保留给标签页，实际生效的是 Alt。
@@ -794,13 +735,14 @@ export function MarkdownStudio({
   }, [focusMode, toggleFocusMode, typographyOpen]);
 
   // 专注态顶栏自动收起：鼠标靠近顶部或按 Alt 才浮出
+  // 下拉弹窗 / 排版设置打开时强制保持可见，不因鼠标移到弹窗区域而收起
   useEffect(() => {
     if (!focusMode) {
       setHeaderRevealed(false);
       return;
     }
     function onPointerMove(event: PointerEvent) {
-      setHeaderRevealed(event.clientY <= 64);
+      setHeaderRevealed(event.clientY <= 64 || headerForceOpen);
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Alt" || event.repeat) return;
@@ -812,7 +754,7 @@ export function MarkdownStudio({
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [focusMode]);
+  }, [focusMode, headerForceOpen]);
 
   // 排版设置弹层：点外部关闭
   useEffect(() => {
@@ -1063,6 +1005,7 @@ export function MarkdownStudio({
             opacityMin={opacityMin}
             opacityMax={opacityMax}
             opacityLabel={opacityLabel}
+            onOpenChange={setPresetDropdownOpen}
           />
           {!readOnly && (
             <>
@@ -1205,6 +1148,7 @@ export function MarkdownStudio({
                 opacityMin={opacityMin}
                 opacityMax={opacityMax}
                 opacityLabel={opacityLabel}
+                onOpenChange={setPresetDropdownOpen}
               />
             </div>
           )}
@@ -1446,6 +1390,8 @@ interface PresetToolGroupProps {
   opacityMin: number;
   opacityMax: number;
   opacityLabel: string;
+  /** 下拉弹窗打开时通知父组件，用于专注模式保持顶栏可见 */
+  onOpenChange?: (open: boolean) => void;
 }
 
 const PRESET_OPTIONS: {
@@ -1505,9 +1451,28 @@ function StudioPresetToolGroup({
   opacityMin,
   opacityMax,
   opacityLabel,
+  onOpenChange,
 }: PresetToolGroupProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 下拉打开/关闭时通知父组件（专注模式保持顶栏可见）
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
+
+  // 鼠标悬停打开，移开延迟 160ms 关闭（避免手滑划过按钮就把下拉收了）
+  const handleEnter = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setOpen(true);
+  }, []);
+  const handleLeave = useCallback(() => {
+    closeTimerRef.current = setTimeout(() => setOpen(false), 160);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -1528,9 +1493,15 @@ function StudioPresetToolGroup({
     () => buildSceneGalleryItems(preset, currentBackground),
     [preset, currentBackground]
   );
+  const sceneIndex = sceneOptions.findIndex((o) => o.value === preset);
 
   const dropdown = (
-    <div ref={containerRef} className="relative">
+    <div
+      ref={containerRef}
+      className="relative"
+      onMouseEnter={handleEnter}
+      onMouseLeave={handleLeave}
+    >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -1547,13 +1518,30 @@ function StudioPresetToolGroup({
             stacked ? "left-0 top-full mt-2" : "left-0 top-full mt-2"
           }`}
         >
+          {/* 亮度滑条（仅场景主题可调节；在预览图上方，紧凑宽度左对齐） */}
+          {hasBg && canAdjustOpacity && (
+            <div className="mb-2 flex items-center gap-2">
+              <span className="shrink-0 px-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
+                {opacityLabel}
+              </span>
+              <StudioOpacityRange
+                value={opacity}
+                onChange={onOpacity}
+                min={opacityMin}
+                max={opacityMax}
+                label={opacityLabel}
+                compact
+              />
+            </div>
+          )}
+
           {/* 场景组：手风琴画廊 */}
           <div className="mb-1.5 px-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
             场景
           </div>
           <AccordionGallery
             items={sceneGalleryItems}
-            activeIndex={sceneOptions.findIndex((o) => o.value === preset)}
+            activeIndex={sceneIndex}
             trigger="hover"
             height={140}
             expandRatio={0.5}
@@ -1566,6 +1554,8 @@ function StudioPresetToolGroup({
               onPreset(item.value as StudioPreset);
               setOpen(false);
             }}
+            // 仅当前正在使用的那张预览图可点击切换背景图
+            activeCursorIndex={sceneIndex}
           />
 
           {/* 纯色组 */}
@@ -1605,47 +1595,20 @@ function StudioPresetToolGroup({
     return (
       <div className="flex flex-col gap-3">
         {dropdown}
-
-        {/* 透明度（纯色套餐不显示，固定透明度完全隐藏） */}
-        {hasBg && canAdjustOpacity && (
-          <div className="flex flex-col gap-1.5">
-            <div className="text-[11px] font-medium text-muted-foreground">
-              {opacityLabel}
-            </div>
-            <StudioOpacityRange
-              value={opacity}
-              onChange={onOpacity}
-              min={opacityMin}
-              max={opacityMax}
-              label={opacityLabel}
-            />
-          </div>
-        )}
       </div>
     );
   }
 
-  // 桌面端：下拉框 + 透明度
+  // 桌面端：只有下拉（滑块已内嵌到 dropdown 里）
   return (
     <div className="flex items-center gap-2">
       {dropdown}
-
-      {/* 透明度（纯色/固定透明度套餐不显示） */}
-      {hasBg && canAdjustOpacity && (
-        <StudioOpacityRange
-          value={opacity}
-          onChange={onOpacity}
-          min={opacityMin}
-          max={opacityMax}
-          label={opacityLabel}
-        />
-      )}
     </div>
   );
 }
 
 /**
- * 透明度滑条：通过 style["--val"] 把当前值喂给 CSS 的渐变分段
+ * 氛围滑条：通过 style["--val"] 把当前值喂给 CSS 的渐变分段
  * 语义：opacity% = 面板透出背景的比例（100=全透）
  * 视觉上从 0% 到 100% 填充，实际值范围由 min/max 决定
  */
@@ -1654,13 +1617,16 @@ function StudioOpacityRange({
   onChange,
   min = 0,
   max = 100,
-  label = "透明度",
+  label = "亮度",
+  compact = false,
 }: {
   value: number;
   onChange: (n: number) => void;
   min?: number;
   max?: number;
   label?: string;
+  /** 下拉弹窗内用紧凑样式：更窄的胶囊、更小的圆钮 */
+  compact?: boolean;
 }) {
   // 视觉填充：将 [min,max] 映射到 [0%,100%]
   const fillPercent = max > min ? ((value - min) / (max - min)) * 100 : 0;
@@ -1675,14 +1641,14 @@ function StudioOpacityRange({
             step={1}
             value={value}
             onChange={(e) => onChange(Number(e.target.value))}
-            className="studio-opacity-range"
+            className={`studio-opacity-range ${compact ? "studio-opacity-range-compact" : ""}`}
             style={{ "--val": `${fillPercent}%` } as CSSVarStyle}
             aria-label={label}
           />
         }
       />
       <TooltipContent side="top" className="text-xs font-medium">
-        {label}
+        {label} {value}%
       </TooltipContent>
     </Tooltip>
   );

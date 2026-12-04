@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { makeSnippet } from "@/lib/notes/snippet";
+import { NOTES_LIST_TAG } from "@/lib/notes/list-cache";
 
 const NOTE_TITLE_MAX = 120;
 
@@ -11,6 +13,7 @@ const noteListSelect = {
   folderId: true,
   pinned: true,
   updatedAt: true,
+  snippet: true,
 } as const;
 
 // GET /api/notes?folderId=... — 笔记列表；folderId 缺省=全部，"root"=未归档
@@ -32,16 +35,10 @@ export async function GET(request: NextRequest) {
             : {}),
       },
       orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }],
-      select: { ...noteListSelect, content: true },
+      select: noteListSelect,
     });
 
-    // 附加 snippet（正文摘要）供卡片展示；现有字段与排序语义不变
-    const notes = rows.map(({ content, ...rest }) => ({
-      ...rest,
-      snippet: makeSnippet(content),
-    }));
-
-    return NextResponse.json({ notes });
+    return NextResponse.json({ notes: rows });
   } catch (error) {
     console.error("Get notes error:", error);
     return NextResponse.json(
@@ -84,9 +81,11 @@ export async function POST(request: NextRequest) {
     }
 
     const note = await prisma.note.create({
-      data: { userId: user.id, title, content, folderId },
+      data: { userId: user.id, title, content, snippet: makeSnippet(content), folderId },
       select: noteListSelect,
     });
+
+    revalidateTag(NOTES_LIST_TAG, "max");
 
     return NextResponse.json({ note });
   } catch (error) {

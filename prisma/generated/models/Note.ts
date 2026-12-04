@@ -30,6 +30,7 @@ export type NoteMinAggregateOutputType = {
   folderId: string | null
   title: string | null
   content: string | null
+  snippet: string | null
   pinned: boolean | null
   indexHash: string | null
   createdAt: Date | null
@@ -42,6 +43,7 @@ export type NoteMaxAggregateOutputType = {
   folderId: string | null
   title: string | null
   content: string | null
+  snippet: string | null
   pinned: boolean | null
   indexHash: string | null
   createdAt: Date | null
@@ -54,6 +56,7 @@ export type NoteCountAggregateOutputType = {
   folderId: number
   title: number
   content: number
+  snippet: number
   pinned: number
   indexHash: number
   createdAt: number
@@ -68,6 +71,7 @@ export type NoteMinAggregateInputType = {
   folderId?: true
   title?: true
   content?: true
+  snippet?: true
   pinned?: true
   indexHash?: true
   createdAt?: true
@@ -80,6 +84,7 @@ export type NoteMaxAggregateInputType = {
   folderId?: true
   title?: true
   content?: true
+  snippet?: true
   pinned?: true
   indexHash?: true
   createdAt?: true
@@ -92,6 +97,7 @@ export type NoteCountAggregateInputType = {
   folderId?: true
   title?: true
   content?: true
+  snippet?: true
   pinned?: true
   indexHash?: true
   createdAt?: true
@@ -177,6 +183,7 @@ export type NoteGroupByOutputType = {
   folderId: string | null
   title: string
   content: string
+  snippet: string
   pinned: boolean
   indexHash: string | null
   createdAt: Date
@@ -210,6 +217,7 @@ export type NoteWhereInput = {
   folderId?: Prisma.StringNullableFilter<"Note"> | string | null
   title?: Prisma.StringFilter<"Note"> | string
   content?: Prisma.StringFilter<"Note"> | string
+  snippet?: Prisma.StringFilter<"Note"> | string
   pinned?: Prisma.BoolFilter<"Note"> | boolean
   indexHash?: Prisma.StringNullableFilter<"Note"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Note"> | Date | string
@@ -228,6 +236,7 @@ export type NoteOrderByWithRelationInput = {
   folderId?: Prisma.SortOrderInput | Prisma.SortOrder
   title?: Prisma.SortOrder
   content?: Prisma.SortOrder
+  snippet?: Prisma.SortOrder
   pinned?: Prisma.SortOrder
   indexHash?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -249,6 +258,7 @@ export type NoteWhereUniqueInput = Prisma.AtLeast<{
   folderId?: Prisma.StringNullableFilter<"Note"> | string | null
   title?: Prisma.StringFilter<"Note"> | string
   content?: Prisma.StringFilter<"Note"> | string
+  snippet?: Prisma.StringFilter<"Note"> | string
   pinned?: Prisma.BoolFilter<"Note"> | boolean
   indexHash?: Prisma.StringNullableFilter<"Note"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Note"> | Date | string
@@ -267,6 +277,7 @@ export type NoteOrderByWithAggregationInput = {
   folderId?: Prisma.SortOrderInput | Prisma.SortOrder
   title?: Prisma.SortOrder
   content?: Prisma.SortOrder
+  snippet?: Prisma.SortOrder
   pinned?: Prisma.SortOrder
   indexHash?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -285,6 +296,7 @@ export type NoteScalarWhereWithAggregatesInput = {
   folderId?: Prisma.StringNullableWithAggregatesFilter<"Note"> | string | null
   title?: Prisma.StringWithAggregatesFilter<"Note"> | string
   content?: Prisma.StringWithAggregatesFilter<"Note"> | string
+  snippet?: Prisma.StringWithAggregatesFilter<"Note"> | string
   pinned?: Prisma.BoolWithAggregatesFilter<"Note"> | boolean
   indexHash?: Prisma.StringNullableWithAggregatesFilter<"Note"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Note"> | Date | string
@@ -295,6 +307,7 @@ export type NoteCreateInput = {
   id?: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -313,6 +326,7 @@ export type NoteUncheckedCreateInput = {
   folderId?: string | null
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -327,6 +341,7 @@ export type NoteUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -345,6 +360,7 @@ export type NoteUncheckedUpdateInput = {
   folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -361,6 +377,7 @@ export type NoteCreateManyInput = {
   folderId?: string | null
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -371,6 +388,7 @@ export type NoteUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -383,6 +401,7 @@ export type NoteUncheckedUpdateManyInput = {
   folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -405,6 +424,7 @@ export type NoteCountOrderByAggregateInput = {
   folderId?: Prisma.SortOrder
   title?: Prisma.SortOrder
   content?: Prisma.SortOrder
+  snippet?: Prisma.SortOrder
   pinned?: Prisma.SortOrder
   indexHash?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -417,6 +437,7 @@ export type NoteMaxOrderByAggregateInput = {
   folderId?: Prisma.SortOrder
   title?: Prisma.SortOrder
   content?: Prisma.SortOrder
+  snippet?: Prisma.SortOrder
   pinned?: Prisma.SortOrder
   indexHash?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -429,6 +450,7 @@ export type NoteMinOrderByAggregateInput = {
   folderId?: Prisma.SortOrder
   title?: Prisma.SortOrder
   content?: Prisma.SortOrder
+  snippet?: Prisma.SortOrder
   pinned?: Prisma.SortOrder
   indexHash?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -584,6 +606,7 @@ export type NoteCreateWithoutUserInput = {
   id?: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -600,6 +623,7 @@ export type NoteUncheckedCreateWithoutUserInput = {
   folderId?: string | null
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -645,6 +669,7 @@ export type NoteScalarWhereInput = {
   folderId?: Prisma.StringNullableFilter<"Note"> | string | null
   title?: Prisma.StringFilter<"Note"> | string
   content?: Prisma.StringFilter<"Note"> | string
+  snippet?: Prisma.StringFilter<"Note"> | string
   pinned?: Prisma.BoolFilter<"Note"> | boolean
   indexHash?: Prisma.StringNullableFilter<"Note"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Note"> | Date | string
@@ -655,6 +680,7 @@ export type NoteCreateWithoutFolderInput = {
   id?: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -671,6 +697,7 @@ export type NoteUncheckedCreateWithoutFolderInput = {
   userId: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -711,6 +738,7 @@ export type NoteCreateWithoutChunksInput = {
   id?: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -728,6 +756,7 @@ export type NoteUncheckedCreateWithoutChunksInput = {
   folderId?: string | null
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -757,6 +786,7 @@ export type NoteUpdateWithoutChunksInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -774,6 +804,7 @@ export type NoteUncheckedUpdateWithoutChunksInput = {
   folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -787,6 +818,7 @@ export type NoteCreateWithoutProposalsInput = {
   id?: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -804,6 +836,7 @@ export type NoteUncheckedCreateWithoutProposalsInput = {
   folderId?: string | null
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -833,6 +866,7 @@ export type NoteUpdateWithoutProposalsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -850,6 +884,7 @@ export type NoteUncheckedUpdateWithoutProposalsInput = {
   folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -863,6 +898,7 @@ export type NoteCreateWithoutVersionsInput = {
   id?: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -880,6 +916,7 @@ export type NoteUncheckedCreateWithoutVersionsInput = {
   folderId?: string | null
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -909,6 +946,7 @@ export type NoteUpdateWithoutVersionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -926,6 +964,7 @@ export type NoteUncheckedUpdateWithoutVersionsInput = {
   folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -939,6 +978,7 @@ export type NoteCreateWithoutSharesInput = {
   id?: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -956,6 +996,7 @@ export type NoteUncheckedCreateWithoutSharesInput = {
   folderId?: string | null
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -985,6 +1026,7 @@ export type NoteUpdateWithoutSharesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1002,6 +1044,7 @@ export type NoteUncheckedUpdateWithoutSharesInput = {
   folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1016,6 +1059,7 @@ export type NoteCreateManyUserInput = {
   folderId?: string | null
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -1026,6 +1070,7 @@ export type NoteUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1042,6 +1087,7 @@ export type NoteUncheckedUpdateWithoutUserInput = {
   folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1057,6 +1103,7 @@ export type NoteUncheckedUpdateManyWithoutUserInput = {
   folderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1068,6 +1115,7 @@ export type NoteCreateManyFolderInput = {
   userId: string
   title: string
   content?: string
+  snippet?: string
   pinned?: boolean
   indexHash?: string | null
   createdAt?: Date | string
@@ -1078,6 +1126,7 @@ export type NoteUpdateWithoutFolderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1094,6 +1143,7 @@ export type NoteUncheckedUpdateWithoutFolderInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1109,6 +1159,7 @@ export type NoteUncheckedUpdateManyWithoutFolderInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
+  snippet?: Prisma.StringFieldUpdateOperationsInput | string
   pinned?: Prisma.BoolFieldUpdateOperationsInput | boolean
   indexHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1179,6 +1230,7 @@ export type NoteSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   folderId?: boolean
   title?: boolean
   content?: boolean
+  snippet?: boolean
   pinned?: boolean
   indexHash?: boolean
   createdAt?: boolean
@@ -1198,6 +1250,7 @@ export type NoteSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   folderId?: boolean
   title?: boolean
   content?: boolean
+  snippet?: boolean
   pinned?: boolean
   indexHash?: boolean
   createdAt?: boolean
@@ -1212,6 +1265,7 @@ export type NoteSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   folderId?: boolean
   title?: boolean
   content?: boolean
+  snippet?: boolean
   pinned?: boolean
   indexHash?: boolean
   createdAt?: boolean
@@ -1226,13 +1280,14 @@ export type NoteSelectScalar = {
   folderId?: boolean
   title?: boolean
   content?: boolean
+  snippet?: boolean
   pinned?: boolean
   indexHash?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type NoteOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "folderId" | "title" | "content" | "pinned" | "indexHash" | "createdAt" | "updatedAt", ExtArgs["result"]["note"]>
+export type NoteOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "folderId" | "title" | "content" | "snippet" | "pinned" | "indexHash" | "createdAt" | "updatedAt", ExtArgs["result"]["note"]>
 export type NoteInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   folder?: boolean | Prisma.Note$folderArgs<ExtArgs>
@@ -1267,6 +1322,10 @@ export type $NotePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     folderId: string | null
     title: string
     content: string
+    /**
+     * 正文纯文本摘要（写时生成），列表页/列表接口直接读取，避免每次拉全量正文
+     */
+    snippet: string
     pinned: boolean
     /**
      * 已索引正文的 sha256；与当前 content 不等 = 语义索引落后，检索时懒建
@@ -1708,6 +1767,7 @@ export interface NoteFieldRefs {
   readonly folderId: Prisma.FieldRef<"Note", 'String'>
   readonly title: Prisma.FieldRef<"Note", 'String'>
   readonly content: Prisma.FieldRef<"Note", 'String'>
+  readonly snippet: Prisma.FieldRef<"Note", 'String'>
   readonly pinned: Prisma.FieldRef<"Note", 'Boolean'>
   readonly indexHash: Prisma.FieldRef<"Note", 'String'>
   readonly createdAt: Prisma.FieldRef<"Note", 'DateTime'>

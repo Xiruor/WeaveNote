@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   extractMermaidBlocks,
   mermaidSourceFromPre,
+  repairMindmapSource,
 } from "@/lib/studio/mermaid-source";
 
 /**
@@ -53,6 +54,44 @@ describe("mermaidSourceFromPre", () => {
   it("子节点不是元素时返回 null", () => {
     expect(mermaidSourceFromPre("not an element")).toBe(null);
     expect(mermaidSourceFromPre(null)).toBe(null);
+  });
+});
+
+describe("repairMindmapSource", () => {
+  it("把节点文字里的语法符号换成全角，root 语法保持原样", () => {
+    const source = [
+      "mindmap",
+      "  root((Markdown语法))",
+      "    链接与图片",
+      "      [文字](url)",
+      "      ![描述](url)",
+      "    引用",
+      "      > 引用",
+    ].join("\n");
+
+    const repaired = repairMindmapSource(source);
+    expect(repaired).toContain("root((Markdown语法))");
+    expect(repaired).toContain("［文字］（url）");
+    expect(repaired).toContain("!［描述］（url）");
+    expect(repaired).toContain("＞ 引用");
+  });
+
+  it("没有需要修复的字符时返回 null（避免无意义地重试）", () => {
+    expect(
+      repairMindmapSource("mindmap\n  root((测试))\n    分支一\n    分支二")
+    ).toBe(null);
+  });
+
+  it("只处理 mindmap，其他图类型不擅自改写", () => {
+    expect(repairMindmapSource("graph TD\n  A[开始] --> B[结束]")).toBe(null);
+  });
+
+  it("保留显式形状声明里的括号", () => {
+    const repaired = repairMindmapSource(
+      "mindmap\n  root((x))\n    A[带方括号的节点]\n    [裸文字](url)"
+    );
+    expect(repaired).toContain("A[带方括号的节点]");
+    expect(repaired).toContain("［裸文字］（url）");
   });
 });
 

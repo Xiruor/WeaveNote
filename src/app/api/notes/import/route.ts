@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
+import { revalidateTag } from "next/cache";
+import { makeSnippet } from "@/lib/notes/snippet";
+import { NOTES_LIST_TAG } from "@/lib/notes/list-cache";
 import {
   IMPORT_MAX_BYTES,
   importFormatOf,
@@ -92,9 +95,11 @@ export async function POST(request: NextRequest) {
     }
 
     const note = await prisma.note.create({
-      data: { userId: user.id, title, content, folderId },
+      data: { userId: user.id, title, content, snippet: makeSnippet(content), folderId },
       select: { id: true, title: true },
     });
+
+    revalidateTag(NOTES_LIST_TAG, "max");
 
     return NextResponse.json({
       note,

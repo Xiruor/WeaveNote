@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
+import { NOTES_LIST_TAG } from "@/lib/notes/list-cache";
 
 const FOLDER_NAME_MAX = 60;
 
@@ -86,6 +88,8 @@ export async function PATCH(
       select: { id: true, name: true, parentId: true },
     });
 
+    revalidateTag(NOTES_LIST_TAG, "max");
+
     return NextResponse.json({ folder: updated });
   } catch (error) {
     console.error("Update folder error:", error);
@@ -118,6 +122,8 @@ export async function DELETE(
     }
 
     await prisma.folder.delete({ where: { id } });
+
+    revalidateTag(NOTES_LIST_TAG, "max");
 
     return NextResponse.json({ success: true });
   } catch (error) {

@@ -16,6 +16,8 @@ interface AccordionGalleryProps {
   items: GalleryItem[];
   defaultIndex?: number;
   activeIndex?: number;
+  /** 当前正在使用那张预览图的下标——只有它显示可点击光标和「点击切换背景图」的 tooltip；-1 表示全部不显示 */
+  activeCursorIndex?: number;
   onSelect?: (index: number, item: GalleryItem) => void;
   accentColor?: string;
   overlayColor?: string;
@@ -41,6 +43,7 @@ const AccordionGallery = ({
   items,
   defaultIndex = 0,
   activeIndex: controlledActive,
+  activeCursorIndex,
   onSelect,
   accentColor = "#ffffff",
   overlayColor = "#060010",
@@ -232,11 +235,12 @@ const AccordionGallery = ({
     >
       {items.map((item, i) => {
         const isActive = i === active;
+        const hasCursor = activeCursorIndex !== undefined && i === activeCursorIndex;
         return (
           <button
             key={i}
             ref={(el) => { panelRefs.current[i] = el; }}
-            className={`ag-panel${isActive ? " ag-panel--active" : ""}`}
+            className={`ag-panel${isActive ? " ag-panel--active" : ""}${hasCursor ? " ag-panel--cursor" : ""}`}
             style={{ borderRadius: `${radius}px` }}
             onClick={() => handleClick(i)}
             onMouseEnter={() => handleEnter(i)}
@@ -246,6 +250,7 @@ const AccordionGallery = ({
             tabIndex={0}
             aria-current={isActive ? "true" : undefined}
             aria-label={item.label}
+            title={hasCursor ? "点击切换背景图" : undefined}
             type="button"
           >
             <span className="ag-panel__frame">

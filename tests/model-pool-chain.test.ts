@@ -79,13 +79,13 @@ describe("绕过 agnes 模型链", () => {
     const pool = await loadPool("test-agnes-key");
     expect(pool.getChain("low")[0]?.provider).toBe("agnes");
 
-    pool.markModelExhausted("agnes-2.5-flash");
+    pool.markModelExhausted("agnes-3.0-flash");
     expect(pool.pickModel("low").provider).toBe("aliyun");
   }, 60_000);
 
   it("agnes 限流冷却 → pickModel 落到阿里云", async () => {
     const pool = await loadPool("test-agnes-key");
-    pool.markModelRateLimited("agnes-2.5-flash", 60_000);
+    pool.markModelRateLimited("agnes-3.0-flash", 60_000);
     expect(pool.pickModel("high").provider).toBe("aliyun");
   }, 60_000);
 

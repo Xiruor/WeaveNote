@@ -72,17 +72,13 @@ const PRESET_SCENE: Partial<Record<StudioPreset, SceneType>> = {
   "khaki-cloud": "cloud",
 };
 
-/** 透明度固定的套餐（不支持调整） */
-const FIXED_OPACITY_PRESETS: Partial<Record<StudioPreset, number>> = {
-  "light-snow": 50,
-  "dark-rain": 90,
-};
-
-/** 透明度范围限制的套餐（支持调整但限定范围 + 自定义标签） */
+/** 场景套餐：支持氛围条调节；各主题独立范围 + 默认值，去掉固定透明度限制 */
 const OPACITY_RANGE_PRESETS: Partial<
   Record<StudioPreset, { min: number; max: number; default: number; label: string }>
 > = {
-  "khaki-cloud": { min: 50, max: 90, default: 70, label: "氛围" },
+  "dark-rain": { min: 40, max: 100, default: 90, label: "亮度" },
+  "light-snow": { min: 30, max: 70, default: 50, label: "亮度" },
+  "khaki-cloud": { min: 50, max: 90, default: 70, label: "亮度" },
 };
 
 export function getPresetConfig(preset: StudioPreset): PresetConfig {
@@ -120,11 +116,11 @@ const SCENE_TO_PRESET: Record<string, StudioPreset> = {
   cloud: "khaki-cloud",
 };
 
-/** 每个场景 preset 的默认透明度（和现有 fixed/range 默认保持一致） */
+/** 每个 preset 的默认透明度（场景套餐与 OPACITY_RANGE_PRESETS 保持一致） */
 const SCENE_DEFAULT_OPACITY: Record<StudioPreset, number> = {
-  "dark-rain": 90, // FIXED_OPACITY_PRESETS 里的固定值
-  "light-snow": 50, // FIXED_OPACITY_PRESETS 里的固定值
-  "khaki-cloud": 70, // OPACITY_RANGE_PRESETS 里的 default
+  "dark-rain": 90,
+  "light-snow": 50,
+  "khaki-cloud": 70,
   "dark-pure": 30,
   "light-pure": 30,
   "khaki-pure": 30,
@@ -231,7 +227,7 @@ function mirrorGlobalPrefsToCookie(): void {
     writeStudioPrefsCookie({
       global: {
         preset: parsed.preset,
-        opacity: FIXED_OPACITY_PRESETS[parsed.preset] ?? parsed.opacity,
+        opacity: parsed.opacity,
         background: parsed.background,
       },
     });
@@ -240,10 +236,8 @@ function mirrorGlobalPrefsToCookie(): void {
   }
 }
 
-/** 固定透明度 / 区间限制套餐 → 把存下来的透明度规整到合法值 */
+/** 区间限制套餐 → 把存下来的透明度规整到合法值 */
 function normalizeOpacity(preset: StudioPreset, opacity: number): number {
-  const fixed = FIXED_OPACITY_PRESETS[preset];
-  if (fixed !== undefined) return fixed;
   const range = OPACITY_RANGE_PRESETS[preset];
   if (range && (opacity < range.min || opacity > range.max)) return range.default;
   return opacity;
@@ -303,7 +297,7 @@ export function useStudioTheme(
     () => (next: Persisted, writeGlobal: boolean) => {
       const value: StudioThemeValue = {
         preset: next.preset,
-        opacity: FIXED_OPACITY_PRESETS[next.preset] ?? next.opacity,
+        opacity: next.opacity,
         background: next.background,
       };
       try {
@@ -359,9 +353,9 @@ export function useStudioTheme(
   const bgSrc = bgType === "image" ? background : null;
   const hasBg = config.hasBg;
 
-  const fixedOpacity = FIXED_OPACITY_PRESETS[preset];
   const rangeConfig = OPACITY_RANGE_PRESETS[preset];
-  const canAdjustOpacity = !fixedOpacity;
+  // 有背景且该 preset 在范围表里 → 可调节；纯色套餐和范围外的 preset 不显示滑块
+  const canAdjustOpacity = hasBg && Boolean(rangeConfig);
   const opacityMin = rangeConfig?.min ?? 0;
   const opacityMax = rangeConfig?.max ?? 100;
   const opacityLabel = rangeConfig?.label ?? "透明度";
@@ -373,31 +367,26 @@ export function useStudioTheme(
    * header alpha = 1 - max(0, (opacity - 15)) / 100  （顶栏多 15% 保护）
    *
    * 纯色套餐（无背景）：面板与顶栏完全不透明，忽略 opacity
-   * 固定透明度套餐：使用固定值，不允许调整
    */
   const rootStyle: CSSVarStyle = useMemo(() => {
-    const effectiveOpacity = fixedOpacity ?? opacity;
-    const alpha = hasBg ? 1 - effectiveOpacity / 100 : 1;
-    const headerAlpha = hasBg ? 1 - Math.max(0, effectiveOpacity - 15) / 100 : 1;
+    const alpha = hasBg ? 1 - opacity / 100 : 1;
+    const headerAlpha = hasBg ? 1 - Math.max(0, opacity - 15) / 100 : 1;
     return {
       "--studio-theme": theme,
       ...(bgType === "image" && bgSrc ? { "--studio-bg-url": `url(${bgSrc})` } : {}),
-      "--studio-opacity-raw": `${effectiveOpacity}`,
+      "--studio-opacity-raw": `${opacity}`,
       "--studio-surface-alpha": `${alpha}`,
       "--studio-header-alpha": `${headerAlpha}`,
     };
-  }, [theme, bgType, bgSrc, opacity, hasBg, fixedOpacity]);
+  }, [theme, bgType, bgSrc, opacity, hasBg]);
 
   function setPreset(p: StudioPreset) {
     const prev = persisted;
-    const fixed = FIXED_OPACITY_PRESETS[p];
     const range = OPACITY_RANGE_PRESETS[p];
     const opacityNext =
-      fixed !== undefined
-        ? fixed
-        : range && (prev.opacity < range.min || prev.opacity > range.max)
-          ? range.default
-          : prev.opacity;
+      range && (prev.opacity < range.min || prev.opacity > range.max)
+        ? range.default
+        : prev.opacity;
 
     // 场景套餐：切到别的主题时随机一张；再次选择当前主题则顺序切到下一张
     const scene = PRESET_SCENE[p];
@@ -418,7 +407,6 @@ export function useStudioTheme(
     bumpMermaidCacheVersion();
   }
   function setOpacity(n: number) {
-    if (fixedOpacity !== undefined) return; // 固定透明度套餐不允许调整
     const min = rangeConfig?.min ?? 0;
     const max = rangeConfig?.max ?? 100;
     const clamped = Math.min(max, Math.max(min, Math.round(n)));

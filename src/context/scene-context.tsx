@@ -20,6 +20,7 @@ import {
 } from "@/lib/scene-meta";
 import {
   defaultSceneBackground,
+  isSceneBackground,
   pickRandomBackground,
   pickRandomScene,
 } from "@/lib/scene-backgrounds";
@@ -39,6 +40,8 @@ export { SCENE_COPY, DEFAULT_SCENE, SCENE_STORAGE_KEY, asSceneType, getSceneCopy
 interface SceneContextValue {
   scene: SceneType;
   setScene: (scene: SceneType) => void;
+  /** 切到指定场景并锁定到具体背景图（注册成功等需要确定首屏的场景用） */
+  applyScene: (scene: SceneType, background?: string) => void;
   /** 当前场景正在使用的背景图（同主题下有多张，进入网站时随机取一张） */
   background: string;
   /** 当前场景的所有 UI 文案（标题 / slogan / 按钮 / toast 等，直接按语义字段读） */
@@ -79,20 +82,26 @@ export function SceneProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const setScene = (next: SceneType) => {
+  const applyScene = (next: SceneType, background?: string) => {
     setSceneState(next);
-    setBackground((current) => pickRandomBackground(next, current));
+    setBackground((current) =>
+      background && isSceneBackground(next, background)
+        ? background
+        : pickRandomBackground(next, current)
+    );
     applySceneToDOM(next);
     if (typeof window !== "undefined") {
       window.localStorage.setItem(STORAGE_KEY, next);
     }
   };
 
+  const setScene = (next: SceneType) => applyScene(next);
+
   // 文案绑定：scene 变了 copy 自动切到对应配置
   const copy = useMemo<SceneCopy>(() => SCENE_COPY[scene], [scene]);
 
   return (
-    <SceneContext.Provider value={{ scene, setScene, background, copy }}>
+    <SceneContext.Provider value={{ scene, setScene, applyScene, background, copy }}>
       {children}
     </SceneContext.Provider>
   );

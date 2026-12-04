@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_NOTES, WELCOME_NOTE_TITLE } from "@/lib/notes/default-notes";
+import { makeSnippet } from "@/lib/notes/snippet";
 
 /**
  * 欢迎笔记正文（Markdown）。注册成功后作为笔记库里的第一篇笔记出现，
@@ -28,19 +30,36 @@ AI 会主动帮你梳理结构、润色表达，但每一处改动都会先给�
 `;
 
 /**
- * 注册瞬间：给新用户创建一条欢迎笔记。
+ * 注册瞬间：给新用户落库默认笔记（欢迎笔记 + 语法速查）。
+ * createdAt / updatedAt 显式取注册时间，笔记卡片上显示的就是注册那一刻。
  * 失败只打日志不抛错，绝不影响注册本身。
  */
-export async function cloneWelcomeNote(userId: string): Promise<void> {
+export async function seedDefaultNotes(
+  userId: string,
+  registeredAt: Date
+): Promise<void> {
   try {
-    await prisma.note.create({
-      data: {
-        userId,
-        title: "欢迎使用织念",
-        content: WELCOME_NOTE_CONTENT,
-      },
+    await prisma.note.createMany({
+      data: [
+        {
+          userId,
+          title: WELCOME_NOTE_TITLE,
+          content: WELCOME_NOTE_CONTENT,
+          snippet: makeSnippet(WELCOME_NOTE_CONTENT),
+          createdAt: registeredAt,
+          updatedAt: registeredAt,
+        },
+        ...DEFAULT_NOTES.map((note) => ({
+          userId,
+          title: note.title,
+          content: note.content,
+          snippet: makeSnippet(note.content),
+          createdAt: registeredAt,
+          updatedAt: registeredAt,
+        })),
+      ],
     });
   } catch (e) {
-    console.error("[onboard] 创建欢迎笔记失败:", e);
+    console.error("[onboard] 创建默认笔记失败:", e);
   }
 }

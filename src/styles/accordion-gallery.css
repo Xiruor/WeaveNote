@@ -23,7 +23,7 @@
   min-height: 0;
   overflow: hidden;
   border-radius: var(--ag-radius);
-  cursor: pointer;
+  cursor: default;
   display: block;
   text-decoration: none;
   outline: none;
@@ -35,6 +35,11 @@
   -webkit-tap-highlight-color: transparent;
   border: 2px solid transparent;
   transition: border-color 200ms ease;
+}
+
+/* 只有当前正在使用的那张预览图才显示可点击光标 */
+.ag-panel--cursor {
+  cursor: pointer;
 }
 
 .ag-panel--active {

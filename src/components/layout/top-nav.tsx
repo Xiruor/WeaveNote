@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogoutButton } from "@/app/(dashboard)/actions";
 import {
@@ -12,6 +12,7 @@ import {
   Sparkle,
   X,
   Leaf,
+  UserCircle,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { AppAvatar } from "@/components/ui/app-avatar";
@@ -51,6 +52,7 @@ const MAIN_NAV = [
 
 export function TopNav({ user }: TopNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [avatarId, setAvatarId] = useState(user.image ?? null);
   // 头像更新事件（profile 页换头像后派发）：右上角头像立即同步，不依赖 layout 刷新时机
@@ -103,6 +105,13 @@ export function TopNav({ user }: TopNavProps) {
                   </div>
                 </div>
                 <div className="h-px bg-white/5 mx-2" />
+                <DropdownMenuItem
+                  onClick={() => router.push("/profile")}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-4 py-2 text-sm text-white/75 transition-colors focus:bg-white/6 hover:bg-white/6 focus:text-white hover:text-white"
+                >
+                  <UserCircle weight="fill" className="size-4 text-primary" />
+                  个人资料
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={startTour}
                   className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-4 py-2 text-sm text-white/75 transition-colors focus:bg-white/6 hover:bg-white/6 focus:text-white hover:text-white"
@@ -172,6 +181,14 @@ export function TopNav({ user }: TopNavProps) {
                         {user.email ?? ""}
                       </p>
                     </div>
+                    <Link
+                      href="/profile"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                    >
+                      <UserCircle weight="fill" className="size-4" />
+                      个人资料
+                    </Link>
                     <LogoutButton />
                   </div>
                 </div>

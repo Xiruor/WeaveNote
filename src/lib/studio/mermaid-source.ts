@@ -38,6 +38,52 @@ function textOf(node: ReactNode): string {
 const MERMAID_FENCE_RE = /```mermaid[^\n]*\n([\s\S]*?)\n```/g;
 
 /**
+ * mindmap 节点文字里的这些符号会被 mermaid 当成图形语法（`[` 开始新节点、
+ * `(` 开始圆形节点……），模型整理「Markdown 语法」这类内容时特别容易踩到，
+ * 整张图就会解析失败、退回代码块。这里换成全角字符，视觉几乎一致。
+ */
+const FULLWIDTH_SYNTAX: Record<string, string> = {
+  "[": "［",
+  "]": "］",
+  "(": "（",
+  ")": "）",
+  "{": "｛",
+  "}": "｝",
+  "|": "｜",
+  ">": "＞",
+};
+
+const SYNTAX_CHARS_RE = /[[\](){}|>]/g;
+
+/**
+ * mindmap 解析失败后的兜底修复：把节点文字里的语法符号换成全角。
+ *
+ * 只在 `mermaid.render` 已经失败时调用，因此不会影响正常源码；
+ * 根节点和显式形状声明（如 `root((x))`、`A[文本]`）依赖括号，原样保留。
+ *
+ * @returns 修复后的源码；不是 mindmap 或没有可替换字符时返回 null
+ */
+export function repairMindmapSource(source: string): string | null {
+  const lines = source.split("\n");
+  if (lines.length < 2 || lines[0].trim() !== "mindmap") return null;
+
+  let changed = false;
+  const repaired = lines.map((line, index) => {
+    if (index === 0) return line;
+    const text = line.trim();
+    if (!text) return line;
+    // 根节点 / 显式形状：括号是语法的一部分，不能动
+    if (/^root\s*[\[(]/.test(text) || /^[\w-]+\s*[\[({>]/.test(text)) return line;
+
+    const next = line.replace(SYNTAX_CHARS_RE, (ch) => FULLWIDTH_SYNTAX[ch] ?? ch);
+    if (next !== line) changed = true;
+    return next;
+  });
+
+  return changed ? repaired.join("\n") : null;
+}
+
+/**
  * 从整篇 markdown 里捞出所有 mermaid 源码，供阅读面板预渲染使用
  * （虚拟列表不会提前挂载未进入视口的块，预渲染能避免滚动中块高变化）。
  *

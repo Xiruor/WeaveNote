@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
+import { NOTES_LIST_TAG } from "@/lib/notes/list-cache";
 
 const FOLDER_NAME_MAX = 60;
 
@@ -65,6 +67,8 @@ export async function POST(request: NextRequest) {
       data: { userId: user.id, name, parentId },
       select: { id: true, name: true, parentId: true, createdAt: true },
     });
+
+    revalidateTag(NOTES_LIST_TAG, "max");
 
     return NextResponse.json({ folder });
   } catch (error) {

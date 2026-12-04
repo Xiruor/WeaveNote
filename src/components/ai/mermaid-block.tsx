@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { useDiagramImport } from "./diagram-import-context";
+import { repairMindmapSource } from "@/lib/studio/mermaid-source";
 import {
   getAnyCachedDiagram,
   getCachedDiagram,
@@ -87,19 +88,28 @@ export function MermaidBlock({ source }: { source: string }) {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
-        try {
-          const rendered = await renderDiagram(
-            source,
-            theme,
-            getComputedStyle(host).fontFamily
-          );
-          // 上一次解析可能已经把组件卸载了（流式重渲染时很常见）；
-          // 结果已经进了缓存，下次挂载直接命中，所以这里只管本次的 setState
-          if (cancelled) return;
+        const fontFamily = getComputedStyle(host).fontFamily;
+        const tryRender = async (src: string) => {
+          try {
+            return await renderDiagram(src, theme, fontFamily);
+          } catch {
+            return null;
+          }
+        };
+
+        // 先按原文渲染；失败且是 mindmap 时，把节点里的语法符号换成全角再试一次
+        // （模型整理 Markdown 语法时经常写出 [文字](url) 这类内容）
+        let rendered = await tryRender(source);
+        if (!rendered) {
+          const repaired = repairMindmapSource(source);
+          if (repaired) rendered = await tryRender(repaired);
+        }
+
+        if (cancelled) return;
+        if (rendered) {
           setSvg(rendered);
           setFailed(false);
-        } catch {
-          if (cancelled) return;
+        } else {
           setSvg(null);
           setFailed(true);
         }

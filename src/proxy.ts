@@ -21,8 +21,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Check for session cookie
+  // Check for session cookie.
+  // HTTPS 部署时 better-auth 会给 cookie 加 __Secure- 前缀，漏掉它会导致
+  // 代理层认为未登录 → 跳 /login，而 /login 的服务端组件又读到有效 session
+  // → 跳回 /notes，形成无限重定向（页面不停闪烁）。
   const sessionCookie =
+    request.cookies.get("__Secure-better-auth.session_token")?.value ||
     request.cookies.get("better-auth.session_token")?.value ||
     request.cookies.get("session_token")?.value;
 

@@ -351,6 +351,8 @@ model Note {
   folderId  String?
   title     String
   content   String    @default("")
+  /// 正文纯文本摘要（写时生成），列表页/列表接口直接读取，避免每次拉全量正文
+  snippet   String    @default("")
   pinned    Boolean   @default(false)
   /// 已索引正文的 sha256；与当前 content 不等 = 语义索引落后，检索时懒建
   indexHash String?
@@ -434,6 +436,8 @@ model NoteShare {
   token     String   @unique
   /// 分享时的写作模式：markdown（预览排版）| immersive（沉浸写作排版）
   mode      String   @default("markdown")
+  /// 分享时的主题快照（JSON：preset / opacity / background），公开页按此渲染，不随笔记变化
+  theme     String?
   createdAt DateTime @default(now())
 
   note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)

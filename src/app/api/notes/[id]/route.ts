@@ -3,6 +3,9 @@ import { after } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { indexNote } from "@/lib/notes/index-note";
+import { makeSnippet } from "@/lib/notes/snippet";
+import { revalidateTag } from "next/cache";
+import { NOTES_LIST_TAG } from "@/lib/notes/list-cache";
 import {
   shouldSnapshot,
   VERSION_MAX_PER_NOTE,
@@ -62,6 +65,7 @@ export async function PATCH(
     const data: {
       title?: string;
       content?: string;
+      snippet?: string;
       folderId?: string | null;
       pinned?: boolean;
     } = {};
@@ -78,6 +82,7 @@ export async function PATCH(
     }
     if (typeof body.content === "string") {
       data.content = body.content;
+      data.snippet = makeSnippet(body.content);
     }
     if (body.folderId !== undefined) {
       const folderId =
@@ -166,6 +171,8 @@ export async function PATCH(
       });
     }
 
+    revalidateTag(NOTES_LIST_TAG, "max");
+
     return NextResponse.json({ note });
   } catch (error) {
     console.error("Update note error:", error);
@@ -197,6 +204,8 @@ export async function DELETE(
     }
 
     await prisma.note.delete({ where: { id } });
+
+    revalidateTag(NOTES_LIST_TAG, "max");
 
     return NextResponse.json({ success: true });
   } catch (error) {

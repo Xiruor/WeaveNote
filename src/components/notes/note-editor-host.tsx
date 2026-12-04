@@ -25,10 +25,12 @@ interface NoteEditorHostProps {
   initialFocusMode?: boolean;
   /** 服务端 cookie 解析出的上次主题（首帧直出，避免顶栏先闪默认配色） */
   initialTheme?: StudioThemeValue;
-  /** 首次进入时收起设置 / AI 面板（新建笔记） */
-  initialPanelsHidden?: boolean;
-  /** 首次进入时强制展开设置 / AI 面板，无视上次记忆（新建笔记） */
-  initialPanelsOpen?: boolean;
+  /** 这篇笔记上次的设置 / 目录面板开合；undefined = 没有记录，默认展开 */
+  initialOutlineOpen?: boolean;
+  /** 这篇笔记上次的 AI 面板开合；undefined = 没有记录，默认展开 */
+  initialAiOpen?: boolean;
+  /** 初始模式只用于本次首帧，不写进全局「上次选择」（默认笔记固定为 Markdown 专注） */
+  persistInitialMode?: boolean;
 }
 
 /**
@@ -77,8 +79,9 @@ export function NoteEditorHost({
   initialWritingMode,
   initialFocusMode,
   initialTheme,
-  initialPanelsHidden,
-  initialPanelsOpen,
+  initialOutlineOpen,
+  initialAiOpen,
+  persistInitialMode,
 }: NoteEditorHostProps) {
   const router = useRouter();
 
@@ -99,6 +102,10 @@ export function NoteEditorHost({
   // 跟随编辑器当前写作模式：分享时记录排版样式
   const [writingMode, setWritingMode] = useState<WritingMode>(
     initialWritingMode ?? "markdown"
+  );
+  // 跟随编辑器当前主题：分享时记录主题快照（之后笔记改主题不影响已分享页面）
+  const [shareTheme, setShareTheme] = useState<StudioThemeValue | undefined>(
+    initialTheme
   );
   // 提交后回写编辑器内容（服务端已落库，不再触发自动保存）
   const [contentOverride, setContentOverride] = useState<{
@@ -390,9 +397,11 @@ export function NoteEditorHost({
         defaultWritingMode={initialWritingMode}
         defaultFocusMode={initialFocusMode}
         initialTheme={initialTheme}
-        defaultPanelsHidden={initialPanelsHidden}
-        defaultPanelsOpen={initialPanelsOpen}
+        defaultOutlineOpen={initialOutlineOpen}
+        defaultAiOpen={initialAiOpen}
+        persistInitialMode={persistInitialMode}
         onWritingModeChange={setWritingMode}
+        onThemeChange={setShareTheme}
         contentOverride={contentOverride}
         diffReview={diffReview}
         headerActions={
@@ -427,6 +436,7 @@ export function NoteEditorHost({
             <NoteShareDialog
               noteId={note.id}
               mode={writingMode}
+              theme={shareTheme}
               open={shareOpen}
               onClose={() => setShareOpen(false)}
             />

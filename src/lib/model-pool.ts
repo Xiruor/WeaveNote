@@ -11,11 +11,11 @@ import { assertInteractiveUsageAllowed, recordUsage } from "@/lib/usage";
 // model 必须传「完整原始模型字符串」，禁止简写（简写会调用 latest 版本，扣另一套额度）。
 //
 // 分档：
-// - LOW  ：聊天室 / 标题生成 / 记忆提取 / 计划拆分 —— agnes-2.5-flash 免费优先，额度用完降级阿里云 flash。
-// - HIGH ：agent / 文档 studio / 后台规划 —— agnes-2.5-flash 免费优先，不可用/额度耗尽降级阿里云。
+// - LOW  ：聊天室 / 标题生成 / 记忆提取 / 计划拆分 —— agnes-3.0-flash 免费优先，额度用完降级阿里云 flash。
+// - HIGH ：agent / 文档 studio / 后台规划 —— agnes-3.0-flash 免费优先，不可用/额度耗尽降级阿里云。
 // ============================================================
 
-export type ModelProvider = "agnes" | "aliyun";
+export type ModelProvider = "agnes" | "aliyun" | "siliconflow";
 export type ModelTier = "low" | "high";
 export type ModelType =
   | "general"
@@ -42,20 +42,36 @@ export interface ModelEntry {
   freeQuotaEnd?: string;
   /** 免费额度已用完（人工标记，见「阿里云大语言模型.txt」额度盘点；调用前直接跳过，不再试 403） */
   exhausted?: boolean;
+  /** embedding 模型是否支持 `dimensions` 参数（Qwen3 系列支持；bge-m3 等第三方模型不支持，跳过传参） */
+  supportsDimensions?: boolean;
 }
 
-const PROVIDER_CONFIG: Record<ModelProvider, { baseURL: string; apiKey: string }> = {
+const PROVIDER_CONFIG: Record<
+  ModelProvider,
+  { baseURL: string; get apiKey(): string }
+> = {
   agnes: {
     baseURL:
       process.env.AGNES_BASE_URL ??
       process.env.DASHSCOPE_BASE_URL ??
       "https://api.agnes-ai.cn/v1",
-    apiKey: process.env.AGNES_API_KEY ?? process.env.DASHSCOPE_API_KEY ?? "",
+    get apiKey() {
+      return process.env.AGNES_API_KEY ?? process.env.DASHSCOPE_API_KEY ?? "";
+    },
   },
   aliyun: {
     baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     // 现有项目里 EMBEDDING_API_KEY 就是阿里百炼 key（知识库 embedding 一直在用），可复用
-    apiKey: process.env.ALIYUN_API_KEY ?? process.env.EMBEDDING_API_KEY ?? "",
+    get apiKey() {
+      return process.env.ALIYUN_API_KEY ?? process.env.EMBEDDING_API_KEY ?? "";
+    },
+  },
+  siliconflow: {
+    // 硅基流动：OpenAI 兼容 endpoint，仅用于 embedding 档兜底（bge-m3 免费）
+    baseURL: "https://api.siliconflow.cn/v1",
+    get apiKey() {
+      return process.env.SILICONFLOW_API_KEY ?? "";
+    },
   },
 };
 
@@ -93,7 +109,7 @@ const RERANK_TIMEOUT_MS = 8000;
 // ── HIGH 档（agent / 文档 studio / 后台规划）：agnes 免费优先，不可用/额度耗尽降级阿里云 ──
 const HIGH_CHAIN: ModelEntry[] = [
   // 免费优先（agnes）
-  { modelName: "agnes-2.5-flash", displayName: "Agnes 2.5 Flash", provider: "agnes", modelType: "general", tier: "high" },
+  { modelName: "agnes-3.0-flash", displayName: "Agnes 3.0 Flash", provider: "agnes", modelType: "general", tier: "high" },
 
   // 阿里云百炼：每个快照独立免费额度，按强度从高到低排队，403 后自动降级下一个
   { modelName: "qwen3.8-max", displayName: "通义千问 3.8 Max", provider: "aliyun", modelType: "general", tier: "high", freeQuotaEnd: "2026-11-07" },
@@ -123,7 +139,7 @@ const HIGH_CHAIN: ModelEntry[] = [
 
 // ── LOW 档（聊天室/标题/记忆/拆任务）：agnes 免费优先，额度用完降级阿里云 flash ──
 const LOW_CHAIN: ModelEntry[] = [
-  { modelName: "agnes-2.5-flash", displayName: "Agnes 2.5 Flash", provider: "agnes", modelType: "general", tier: "low" },
+  { modelName: "agnes-3.0-flash", displayName: "Agnes 3.0 Flash", provider: "agnes", modelType: "general", tier: "low" },
   { modelName: "qwen-flash-2025-07-28", displayName: "通义千问 Flash", provider: "aliyun", modelType: "general", tier: "low", freeQuotaEnd: "2026-11-07" },
   { modelName: "qwen3.7-flash-2026-07-15", displayName: "通义千问 3.7 Flash", provider: "aliyun", modelType: "general", tier: "low", freeQuotaEnd: "2026-11-07" },
   { modelName: "qwen3.6-flash", displayName: "通义千问 3.6 Flash", provider: "aliyun", modelType: "general", tier: "low", freeQuotaEnd: "2026-11-07" },
@@ -154,8 +170,13 @@ const LOW_CHAIN: ModelEntry[] = [
 export const EMBEDDING_DIMENSION = 1024;
 
 const EMBEDDING_CHAIN: ModelEntry[] = [
-  { modelName: "text-embedding-v4", displayName: "通义向量 v4", provider: "aliyun", modelType: "embedding", tier: "low", freeQuotaEnd: "2026-11-07" },
-  { modelName: "text-embedding-v3", displayName: "通义向量 v3", provider: "aliyun", modelType: "embedding", tier: "low", freeQuotaEnd: "2026-11-07" },
+  // 链头：硅基流动 BAAI/bge-m3 —— 完全免费，原生 1024 维，不支持 dimensions 参数
+  // 开发阶段优先用免费模型，上线前若需要更高质量可把 v4 切回链头 + 全量重刷。
+  { modelName: "BAAI/bge-m3", displayName: "BGE-M3（硅基流动免费优先）", provider: "siliconflow", modelType: "embedding", tier: "low", supportsDimensions: false },
+
+  // 阿里云百炼兜底：v4 / v3 都支持 dimensions 参数，输出 1024 维
+  { modelName: "text-embedding-v4", displayName: "通义向量 v4", provider: "aliyun", modelType: "embedding", tier: "low", supportsDimensions: true, freeQuotaEnd: "2026-11-07" },
+  { modelName: "text-embedding-v3", displayName: "通义向量 v3", provider: "aliyun", modelType: "embedding", tier: "low", supportsDimensions: true, freeQuotaEnd: "2026-11-07" },
 ];
 
 // ── Rerank 档（知识库召回后的 cross-encoder 精排）：不计入用户 token 精力条 ──
@@ -435,8 +456,12 @@ export async function embeddingWithFallback(
       const res = await client.embeddings.create({
         model: entry.modelName,
         input,
-        // 显式声明维度，不依赖各家默认值——默认值是会变的，契约不能靠运气
-        dimensions: EMBEDDING_DIMENSION,
+        // 显式声明维度，不依赖各家默认值——默认值是会变的，契约不能靠运气。
+        // 但不是所有模型都支持 dimensions 参数：bge-m3 等第三方模型硬编码输出 1024 维，
+        // 传 dimensions 会直接 400，必须按模型选择性跳过。
+        ...(entry.supportsDimensions === false
+          ? {}
+          : { dimensions: EMBEDDING_DIMENSION }),
       });
       const sorted = [...res.data].sort((a, b) => a.index - b.index);
 

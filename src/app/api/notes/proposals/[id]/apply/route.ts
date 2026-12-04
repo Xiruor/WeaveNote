@@ -3,6 +3,9 @@ import { after } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { contentHash, indexNote } from "@/lib/notes/index-note";
+import { makeSnippet } from "@/lib/notes/snippet";
+import { revalidateTag } from "next/cache";
+import { NOTES_LIST_TAG } from "@/lib/notes/list-cache";
 
 // POST /api/notes/proposals/[id]/apply
 //
@@ -95,7 +98,7 @@ export async function POST(
 
       const saved = await tx.note.update({
         where: { id: note.id },
-        data: { title: newTitle, content: newContent },
+        data: { title: newTitle, content: newContent, snippet: makeSnippet(newContent) },
         select: {
           id: true,
           title: true,
@@ -117,6 +120,8 @@ export async function POST(
     after(() => {
       void indexNote(note.id, user.id);
     });
+
+    revalidateTag(NOTES_LIST_TAG, "max");
 
     return NextResponse.json({ note: updated });
   } catch (error) {

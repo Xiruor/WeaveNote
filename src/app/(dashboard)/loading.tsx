@@ -1,17 +1,16 @@
-import { Zhibao } from "@/components/ui/zhibao";
-
 export default function DashboardLoading() {
   return (
-    // 与 studio-root 纯黑兜底保持一致，dashboard→studio 路由切换过渡无跳色
-    <div className="min-h-[100dvh] flex flex-col pt-20" style={{ backgroundColor: "#050505" }}>
-      <div className="product-page px-4 sm:px-6 lg:px-10">
+    // 雪景图背景 + 深色遮罩替代原纯黑，保证白色骨架块可读
+    <div
+      className="relative min-h-[100dvh] flex flex-col overflow-hidden pt-20 bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: "url('/backgrounds/snow/snow-02.webp')" }}
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(10,30,50,0.6),rgba(6,22,40,0.78))]" />
+      <div className="product-page relative px-4 sm:px-6 lg:px-10">
         <div className="space-y-6">
-          <div className="flex items-center gap-3">
-            <Zhibao scale={0.1} />
-            <div className="space-y-2">
-              <div className="h-3 w-24 bg-white/10 rounded animate-pulse" />
-              <div className="h-3 w-16 bg-white/[0.06] rounded animate-pulse" />
-            </div>
+          <div className="space-y-2">
+            <div className="h-3 w-24 bg-white/10 rounded animate-pulse" />
+            <div className="h-3 w-16 bg-white/[0.06] rounded animate-pulse" />
           </div>
           <div className="h-9 w-52 bg-white/10 rounded animate-pulse" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
